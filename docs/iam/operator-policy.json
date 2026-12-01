@@ -1,0 +1,81 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "SqsQueues",
+      "Effect": "Allow",
+      "Action": [
+        "sqs:GetQueueUrl",
+        "sqs:GetQueueAttributes",
+        "sqs:SetQueueAttributes",
+        "sqs:SendMessage",
+        "sqs:ReceiveMessage",
+        "sqs:DeleteMessage",
+        "sqs:ChangeMessageVisibility",
+        "sqs:PurgeQueue",
+        "sqs:StartMessageMoveTask",
+        "sqs:ListMessageMoveTasks"
+      ],
+      "Resource": "arn:aws:sqs:us-west-2:<ACCOUNT_ID>:sqsrp-*"
+    },
+    {
+      "Sid": "Ledger",
+      "Effect": "Allow",
+      "Action": ["dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:GetItem", "dynamodb:Query"],
+      "Resource": "arn:aws:dynamodb:us-west-2:<ACCOUNT_ID>:table/sqsrp-ledger"
+    },
+    {
+      "Sid": "LambdaFunctions",
+      "Effect": "Allow",
+      "Action": ["lambda:GetFunctionConfiguration", "lambda:UpdateFunctionConfiguration"],
+      "Resource": "arn:aws:lambda:us-west-2:<ACCOUNT_ID>:function:sqsrp-*"
+    },
+    {
+      "Sid": "LambdaListEsm",
+      "Effect": "Allow",
+      "Action": "lambda:ListEventSourceMappings",
+      "Resource": "*"
+    },
+    {
+      "Sid": "LambdaEsmOfThisPocOnly",
+      "Effect": "Allow",
+      "Action": ["lambda:GetEventSourceMapping", "lambda:UpdateEventSourceMapping"],
+      "Resource": "arn:aws:lambda:us-west-2:<ACCOUNT_ID>:event-source-mapping:*",
+      "Condition": { "ArnLike": { "lambda:FunctionArn": "arn:aws:lambda:us-west-2:<ACCOUNT_ID>:function:sqsrp-*" } }
+    },
+    {
+      "Sid": "PipesList",
+      "Effect": "Allow",
+      "Action": "pipes:ListPipes",
+      "Resource": "*"
+    },
+    {
+      "Sid": "PipesOfThisPoc",
+      "Effect": "Allow",
+      "Action": ["pipes:DescribePipe", "pipes:StartPipe", "pipes:StopPipe", "pipes:CreatePipe", "pipes:DeletePipe", "pipes:TagResource"],
+      "Resource": "arn:aws:pipes:us-west-2:<ACCOUNT_ID>:pipe/sqsrp-*"
+    },
+    {
+      "Sid": "PassV1PipeRoleToPipesOnly",
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": "arn:aws:iam::<ACCOUNT_ID>:role/sqsrp-v1-pipe-role",
+      "Condition": { "StringEquals": { "iam:PassedToService": "pipes.amazonaws.com" } }
+    },
+    {
+      "Sid": "Metrics",
+      "Effect": "Allow",
+      "Action": "cloudwatch:GetMetricData",
+      "Resource": "*"
+    },
+    {
+      "Sid": "LambdaLogs",
+      "Effect": "Allow",
+      "Action": ["logs:FilterLogEvents", "logs:StartQuery", "logs:GetQueryResults", "logs:DescribeQueryDefinitions"],
+      "Resource": [
+        "arn:aws:logs:us-west-2:<ACCOUNT_ID>:log-group:/aws/lambda/sqsrp-*",
+        "arn:aws:logs:us-west-2:<ACCOUNT_ID>:log-group:/aws/lambda/sqsrp-*:*"
+      ]
+    }
+  ]
+}

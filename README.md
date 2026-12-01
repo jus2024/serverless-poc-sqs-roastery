@@ -36,14 +36,14 @@ Amazon SQS の機能を「わざと壊して」挙動を件数で実測する検
 - ローカルの AWS プロファイル（`AWS_PROFILE`、未指定なら `default`）。認証情報はリポジトリに置かない
 - 対象リージョンで `cdk bootstrap` 済みであること（初回のみ）
 
-ローカルのプロファイルに必要な権限（アカウント ID は自分のものに置き換える。`<account>` `<region>`）:
+ローカルのプロファイル（または EC2 のインスタンスロール）に必要な権限。そのまま使えるポリシーは `docs/iam/operator-policy.json`（`<ACCOUNT_ID>` を置き換える）。`cdk deploy` / `cdk destroy` の権限は含まない:
 
 | サービス | 権限 | リソース |
 |---|---|---|
 | SQS | `SendMessage` `ReceiveMessage` `DeleteMessage` `ChangeMessageVisibility` `GetQueueUrl` `GetQueueAttributes` `SetQueueAttributes` `PurgeQueue` `StartMessageMoveTask` `ListMessageMoveTasks` `ListQueues` | `arn:aws:sqs:<region>:<account>:sqsrp-*` |
 | DynamoDB | `PutItem` `UpdateItem` `GetItem` `Query` | `arn:aws:dynamodb:<region>:<account>:table/sqsrp-ledger` |
 | Lambda | `GetFunctionConfiguration` `UpdateFunctionConfiguration` `ListEventSourceMappings` `GetEventSourceMapping` `UpdateEventSourceMapping` | `sqsrp-*` の関数と ESM |
-| Pipes | `ListPipes` `DescribePipe` `StartPipe` `StopPipe` `CreatePipe` `DeletePipe` | `sqsrp-*` |
+| Pipes | `ListPipes` `DescribePipe` `StartPipe` `StopPipe` `CreatePipe` `DeletePipe` `TagResource` | `sqsrp-*` |
 | IAM | `PassRole` | `arn:aws:iam::<account>:role/sqsrp-v1-pipe-role` のみ |
 | その他 | `sts:GetCallerIdentity`、`cloudwatch:GetMetricData`、`logs:FilterLogEvents`（`/aws/lambda/sqsrp-*`） | |
 

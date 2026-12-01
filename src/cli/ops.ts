@@ -162,6 +162,7 @@ async function main() {
             DesiredState: o.start ? "RUNNING" : "STOPPED",
             SourceParameters: { SqsQueueParameters: { BatchSize: 1 } },
             TargetParameters: { LambdaFunctionParameters: { InvocationType: "REQUEST_RESPONSE" } },
+            Tags: { project: "sqs-roastery-poc" },
           }));
           console.log(`CREATED: ${r.Name} state=${r.CurrentState}`);
         } catch (e) {
