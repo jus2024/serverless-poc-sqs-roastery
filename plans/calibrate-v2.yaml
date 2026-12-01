@@ -1,0 +1,16 @@
+# V2 calibration: how much reordering appears at which rate / batch size (self worker = SQS only, Lambda = parallel).
+plan: v2-calibrate
+calibrate: true
+purpose: V2 の投入レートとバッチサイズを決める。Lambda 並列での順序崩れの出方を見る
+scenario: v2
+reader: lambda-esm
+fn: sqsrp-v2-esm
+queue: sqsrp-v2-roast-std
+common: { lots: 5, groups: 6, rate: 20, interleave: false, idle_before_sec: 30, max_concurrency: 5, batch: 10 }
+conditions:
+  rate-low: { rate: 5 }
+  rate-high: { rate: 50 }
+  batch1: { rate: 20, batch: 1 }
+repeat: 1
+drain: { until: empty, timeout_sec: 300, settle_sec: 10 }
+limits: { max_total_messages: 1500, max_total_minutes: 60 }

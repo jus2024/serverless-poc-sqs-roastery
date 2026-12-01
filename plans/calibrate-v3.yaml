@@ -1,0 +1,15 @@
+# V3 calibration: PROCESS_DELAY_MS large enough that parallelism across groups is visible.
+plan: v3-calibrate
+calibrate: true
+purpose: V3 の処理遅延（PROCESS_DELAY_MS）とレートを決める。グループ数 6 で並列度が見える値を探す
+scenario: v3
+reader: lambda-esm
+fn: sqsrp-fifo-esm
+queue: sqsrp-v3-roast.fifo
+common: { lots: 3, groups: 6, rate: 50, interleave: true, idle_before_sec: 30, batch: 10 }
+conditions:
+  delay100: { env: { PROCESS_DELAY_MS: "100" } }
+  delay500: { env: { PROCESS_DELAY_MS: "500" } }
+repeat: 1
+drain: { until: empty, timeout_sec: 300, settle_sec: 10 }
+limits: { max_total_messages: 1000, max_total_minutes: 60 }

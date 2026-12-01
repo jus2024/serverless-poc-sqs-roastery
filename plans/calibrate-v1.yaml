@@ -1,0 +1,22 @@
+# V1 calibration: find a spike probability / count where duplicates show up about once per few dozen messages.
+# Not a result: run ids are prefixed with cal- and never mixed with the real plans.
+plan: v1-calibrate
+calibrate: true
+purpose: V1 の本番値（件数・spike 確率）を決める。可視性 30 秒・関数タイムアウト 60 秒で、spike（40 秒）が二重処理になる頻度を見る
+scenario: v1
+reader: lambda-esm
+fn: sqsrp-v1-esm
+queue: sqsrp-v1-inspect
+common:
+  count: 60
+  rate: 5
+  visibility: 30
+  timeout: 60
+  idle_before_sec: 60
+  env: { DELAY_BASE_SEC: "20", SPIKE_EXTRA_SEC: "20", IDEMPOTENCY: "off" }
+conditions:
+  p3: { env: { SPIKE_PROB: "0.03" } }
+  p8: { env: { SPIKE_PROB: "0.08" } }
+repeat: 1
+drain: { until: empty, timeout_sec: 600, settle_sec: 10 }
+limits: { max_total_messages: 200, max_total_minutes: 60 }

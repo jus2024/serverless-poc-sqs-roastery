@@ -1,0 +1,11 @@
+node_modules/
+cdk.out/
+cdk.context.json
+.env
+.env.*
+*.js
+*.d.ts
+!vitest.config.ts
+coverage/
+.DS_Store
+docs/poc/data/*.state.json

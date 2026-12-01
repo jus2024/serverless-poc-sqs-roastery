@@ -1,0 +1,16 @@
+# V4 calibration: poison on F1-R03 in a FIFO queue with a DLQ (maxReceiveCount 5, visibility 30 s).
+plan: v4-calibrate
+calibrate: true
+purpose: V4 の毒メッセージの比率と待ち時間を決める。F1-R03 の後続が止まる時間、ほかの焙煎機の継続を見る
+scenario: v4
+reader: lambda-esm
+fn: sqsrp-fifo-esm
+queue: sqsrp-v3-roast.fifo
+dlq: sqsrp-v3-roast-dlq.fifo
+common: { lots: 3, groups: 6, rate: 20, interleave: true, idle_before_sec: 30, batch: 10, poison_machine: F1-R03, poison_rate: 0.1, visibility: 30, env: { PROCESS_DELAY_MS: "50" } }
+conditions:
+  report-on: { report: true }
+  report-off: { report: false }
+repeat: 1
+drain: { until: empty, timeout_sec: 900, settle_sec: 20 }
+limits: { max_total_messages: 800, max_total_minutes: 90 }

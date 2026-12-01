@@ -1,0 +1,46 @@
+{
+  "name": "serverless-poc-sqs-roastery",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "SQS behavior PoC: visibility timeout, ordering, FIFO, DLQ (Kiro Roasters)",
+  "scripts": {
+    "build": "tsc --noEmit",
+    "test": "vitest run",
+    "cdk": "cdk",
+    "seed": "tsx src/cli/seed.ts",
+    "worker": "tsx src/cli/worker.ts",
+    "ops": "tsx src/cli/ops.ts",
+    "analyze": "tsx src/cli/analyze.ts",
+    "trial": "tsx src/cli/trial.ts",
+    "campaign": "tsx src/cli/campaign.ts",
+    "report": "tsx src/cli/report.ts"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "@types/aws-lambda": "^8.10.164",
+    "@types/node": "^26.6.11",
+    "aws-cdk": "^2.1149.0",
+    "aws-cdk-lib": "^2.278.0",
+    "aws-sdk-client-mock": "^4.1.0",
+    "constructs": "^10.8.1",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@aws-sdk/client-cloudformation": "^3.1181.0",
+    "@aws-sdk/client-cloudwatch": "^3.1181.0",
+    "@aws-sdk/client-cloudwatch-logs": "^3.1181.0",
+    "@aws-sdk/client-dynamodb": "^3.1181.0",
+    "@aws-sdk/client-lambda": "^3.1181.0",
+    "@aws-sdk/client-pipes": "^3.1181.0",
+    "@aws-sdk/client-sqs": "^3.1181.0",
+    "@aws-sdk/client-sts": "^3.1181.0",
+    "@aws-sdk/lib-dynamodb": "^3.1181.0",
+    "yaml": "^2.9.1"
+  }
+}
