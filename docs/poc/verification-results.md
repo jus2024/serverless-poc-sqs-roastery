@@ -875,3 +875,377 @@
 **解釈**: TODO(interpretation)
 
 **残る交絡**: TODO(confounds)
+
+## v3-std
+
+<!-- generated:start plan:v3-std -->
+条件ごとの集計（v3-std）
+
+| 条件 | 回数 | late_messages（平均 [最小, 最大]） | lots_out_of_order（平均 [最小, 最大]） | regression（平均 [最小, 最大]） | invalid（平均 [最小, 最大]） | peak_groups（平均 [最小, 最大]） | peak_concurrency（平均 [最小, 最大]） | throughput_per_sec（平均 [最小, 最大]） | 判定 |
+|---|---|---|---|---|---|---|---|---|---|
+| g1 | 3 | 0 [0, 0] | 0 [0, 0] | 0 [0, 0] | 0 [0, 0] | 1 [1, 1] | 1 [1, 1] | 7.76 [7.74, 7.79] | 3 回以上 |
+| g12 | 3 | 0 [0, 0] | 0 [0, 0] | 0 [0, 0] | 0 [0, 0] | 12 [12, 12] | 12 [12, 12] | 44.65 [40.73, 51.96] | 3 回以上 |
+| g6 | 3 | 0 [0, 0] | 0 [0, 0] | 0 [0, 0] | 0 [0, 0] | 6 [6, 6] | 6 [6, 6] | 40.3 [37.59, 41.97] | 3 回以上 |
+<!-- generated:end plan:v3-std -->
+
+**まとめ・解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+### v3-std-g1-r1
+
+<!-- generated:start run:v3-std-g1-r1 -->
+- 目的: FIFO キューで、メッセージグループ数を増やすと並列度とスループットが上がり、グループ内の順序は保たれるかを見る（高スループットモードなし）
+- 条件: 条件 `g1` / 読み手 `lambda-esm` / キュー `sqsrp-v3-roast.fifo`
+  - 設定値: `{"rate":50,"interleave":true,"idle_before_sec":30,"batch":10,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"100","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"groups":1,"lots":36}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v3-roast.fifo","queue_visibility_sec":30,"function":"sqsrp-fifo-esm","function_timeout_sec":30,"env":{"POISON_ENABLED":"true","PROCESS_DELAY_MS":"100","SPIKE_PROB":"0.03","IDEMPOTENCY":"off","REPORT_BATCH_ITEM_FAILURES":"true","SPIKE_EXTRA_SEC":"20","DELAY_BASE_SEC":"20","POISON_THRESHOLD_C":"300"},"esm":[{"state":"Enabled","batch":10,"max_concurrency":null,"report_batch_item_failures":true}]}`
+- 空き時間: 実測 81408.8 秒（目標 30 秒）
+- 投入: 504 件、要求レート 50/秒、実測 49.87/秒、ロット 36、グループ 1、交互投入 true
+- 観測値: `{"late_messages":0,"lots_out_of_order":0,"regression":0,"invalid":0,"peak_groups":1,"peak_concurrency":1,"throughput_per_sec":7.74}`
+  - 順序: `{"by":"start_ms","messages":504,"lateMessages":0,"lots":36,"lotsOutOfOrder":0,"machinesOutOfOrder":0,"transitions":{"ok":504}}`
+  - 並列度: `{"messages":504,"peakConcurrentProcessing":1,"peakConcurrentGroups":1,"spanSec":65.15,"throughputPerSec":7.74,"endToEndMs":{"p50":29163,"p95":53143,"max":55603}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":504,"sqs_NumberOfMessagesSent":504,"sqsrp-fifo-esm_Invocations":51,"sqsrp-fifo-esm_Errors":0}`
+<!-- generated:end run:v3-std-g1-r1 -->
+
+**解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+### v3-std-g12-r1
+
+<!-- generated:start run:v3-std-g12-r1 -->
+- 目的: FIFO キューで、メッセージグループ数を増やすと並列度とスループットが上がり、グループ内の順序は保たれるかを見る（高スループットモードなし）
+- 条件: 条件 `g12` / 読み手 `lambda-esm` / キュー `sqsrp-v3-roast.fifo`
+  - 設定値: `{"rate":50,"interleave":true,"idle_before_sec":30,"batch":10,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"100","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"groups":12,"lots":3}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v3-roast.fifo","queue_visibility_sec":30,"function":"sqsrp-fifo-esm","function_timeout_sec":30,"env":{"POISON_ENABLED":"true","PROCESS_DELAY_MS":"100","SPIKE_PROB":"0.03","IDEMPOTENCY":"off","REPORT_BATCH_ITEM_FAILURES":"true","SPIKE_EXTRA_SEC":"20","DELAY_BASE_SEC":"20","POISON_THRESHOLD_C":"300"},"esm":[{"state":"Enabled","batch":10,"max_concurrency":null,"report_batch_item_failures":true}]}`
+- 空き時間: 実測 601.9 秒（目標 30 秒）
+- 投入: 504 件、要求レート 50/秒、実測 50.78/秒、ロット 3、グループ 12、交互投入 true
+- 観測値: `{"late_messages":0,"lots_out_of_order":0,"regression":0,"invalid":0,"peak_groups":12,"peak_concurrency":12,"throughput_per_sec":40.73}`
+  - 順序: `{"by":"start_ms","messages":504,"lateMessages":0,"lots":36,"lotsOutOfOrder":0,"machinesOutOfOrder":0,"transitions":{"ok":504}}`
+  - 並列度: `{"messages":504,"peakConcurrentProcessing":12,"peakConcurrentGroups":12,"spanSec":12.37,"throughputPerSec":40.73,"endToEndMs":{"p50":4002,"p95":5799,"max":6680}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":504,"sqs_NumberOfMessagesSent":504,"sqsrp-fifo-esm_Invocations":58,"sqsrp-fifo-esm_Errors":0}`
+<!-- generated:end run:v3-std-g12-r1 -->
+
+**解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+### v3-std-g6-r1
+
+<!-- generated:start run:v3-std-g6-r1 -->
+- 目的: FIFO キューで、メッセージグループ数を増やすと並列度とスループットが上がり、グループ内の順序は保たれるかを見る（高スループットモードなし）
+- 条件: 条件 `g6` / 読み手 `lambda-esm` / キュー `sqsrp-v3-roast.fifo`
+  - 設定値: `{"rate":50,"interleave":true,"idle_before_sec":30,"batch":10,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"100","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"groups":6,"lots":6}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v3-roast.fifo","queue_visibility_sec":30,"function":"sqsrp-fifo-esm","function_timeout_sec":30,"env":{"POISON_ENABLED":"true","PROCESS_DELAY_MS":"100","SPIKE_PROB":"0.03","IDEMPOTENCY":"off","REPORT_BATCH_ITEM_FAILURES":"true","SPIKE_EXTRA_SEC":"20","DELAY_BASE_SEC":"20","POISON_THRESHOLD_C":"300"},"esm":[{"state":"Enabled","batch":10,"max_concurrency":null,"report_batch_item_failures":true}]}`
+- 空き時間: 実測 668.5 秒（目標 30 秒）
+- 投入: 504 件、要求レート 50/秒、実測 51.4/秒、ロット 6、グループ 6、交互投入 true
+- 観測値: `{"late_messages":0,"lots_out_of_order":0,"regression":0,"invalid":0,"peak_groups":6,"peak_concurrency":6,"throughput_per_sec":37.59}`
+  - 順序: `{"by":"start_ms","messages":504,"lateMessages":0,"lots":36,"lotsOutOfOrder":0,"machinesOutOfOrder":0,"transitions":{"ok":504}}`
+  - 並列度: `{"messages":504,"peakConcurrentProcessing":6,"peakConcurrentGroups":6,"spanSec":13.41,"throughputPerSec":37.59,"endToEndMs":{"p50":3469,"p95":4288,"max":4671}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":504,"sqs_NumberOfMessagesSent":504,"sqsrp-fifo-esm_Invocations":54,"sqsrp-fifo-esm_Errors":0}`
+<!-- generated:end run:v3-std-g6-r1 -->
+
+**解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+### v3-std-g1-r2
+
+<!-- generated:start run:v3-std-g1-r2 -->
+- 目的: FIFO キューで、メッセージグループ数を増やすと並列度とスループットが上がり、グループ内の順序は保たれるかを見る（高スループットモードなし）
+- 条件: 条件 `g1` / 読み手 `lambda-esm` / キュー `sqsrp-v3-roast.fifo`
+  - 設定値: `{"rate":50,"interleave":true,"idle_before_sec":30,"batch":10,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"100","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"groups":1,"lots":36}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v3-roast.fifo","queue_visibility_sec":30,"function":"sqsrp-fifo-esm","function_timeout_sec":30,"env":{"POISON_ENABLED":"true","PROCESS_DELAY_MS":"100","SPIKE_PROB":"0.03","IDEMPOTENCY":"off","REPORT_BATCH_ITEM_FAILURES":"true","SPIKE_EXTRA_SEC":"20","DELAY_BASE_SEC":"20","POISON_THRESHOLD_C":"300"},"esm":[{"state":"Enabled","batch":10,"max_concurrency":null,"report_batch_item_failures":true}]}`
+- 空き時間: 実測 601.8 秒（目標 30 秒）
+- 投入: 504 件、要求レート 50/秒、実測 49.87/秒、ロット 36、グループ 1、交互投入 true
+- 観測値: `{"late_messages":0,"lots_out_of_order":0,"regression":0,"invalid":0,"peak_groups":1,"peak_concurrency":1,"throughput_per_sec":7.76}`
+  - 順序: `{"by":"start_ms","messages":504,"lateMessages":0,"lots":36,"lotsOutOfOrder":0,"machinesOutOfOrder":0,"transitions":{"ok":504}}`
+  - 並列度: `{"messages":504,"peakConcurrentProcessing":1,"peakConcurrentGroups":1,"spanSec":64.93,"throughputPerSec":7.76,"endToEndMs":{"p50":28736,"p95":52875,"max":55355}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":504,"sqs_NumberOfMessagesSent":504,"sqsrp-fifo-esm_Invocations":51,"sqsrp-fifo-esm_Errors":0}`
+<!-- generated:end run:v3-std-g1-r2 -->
+
+**解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+### v3-std-g12-r2
+
+<!-- generated:start run:v3-std-g12-r2 -->
+- 目的: FIFO キューで、メッセージグループ数を増やすと並列度とスループットが上がり、グループ内の順序は保たれるかを見る（高スループットモードなし）
+- 条件: 条件 `g12` / 読み手 `lambda-esm` / キュー `sqsrp-v3-roast.fifo`
+  - 設定値: `{"rate":50,"interleave":true,"idle_before_sec":30,"batch":10,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"100","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"groups":12,"lots":3}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v3-roast.fifo","queue_visibility_sec":30,"function":"sqsrp-fifo-esm","function_timeout_sec":30,"env":{"POISON_ENABLED":"true","PROCESS_DELAY_MS":"100","SPIKE_PROB":"0.03","IDEMPOTENCY":"off","REPORT_BATCH_ITEM_FAILURES":"true","SPIKE_EXTRA_SEC":"20","DELAY_BASE_SEC":"20","POISON_THRESHOLD_C":"300"},"esm":[{"state":"Enabled","batch":10,"max_concurrency":null,"report_batch_item_failures":true}]}`
+- 空き時間: 実測 616.9 秒（目標 30 秒）
+- 投入: 504 件、要求レート 50/秒、実測 50.77/秒、ロット 3、グループ 12、交互投入 true
+- 観測値: `{"late_messages":0,"lots_out_of_order":0,"regression":0,"invalid":0,"peak_groups":12,"peak_concurrency":12,"throughput_per_sec":41.25}`
+  - 順序: `{"by":"start_ms","messages":504,"lateMessages":0,"lots":36,"lotsOutOfOrder":0,"machinesOutOfOrder":0,"transitions":{"ok":504}}`
+  - 並列度: `{"messages":504,"peakConcurrentProcessing":12,"peakConcurrentGroups":12,"spanSec":12.22,"throughputPerSec":41.25,"endToEndMs":{"p50":3855,"p95":5679,"max":6258}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":504,"sqs_NumberOfMessagesSent":504,"sqsrp-fifo-esm_Invocations":57,"sqsrp-fifo-esm_Errors":0}`
+<!-- generated:end run:v3-std-g12-r2 -->
+
+**解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+### v3-std-g6-r2
+
+<!-- generated:start run:v3-std-g6-r2 -->
+- 目的: FIFO キューで、メッセージグループ数を増やすと並列度とスループットが上がり、グループ内の順序は保たれるかを見る（高スループットモードなし）
+- 条件: 条件 `g6` / 読み手 `lambda-esm` / キュー `sqsrp-v3-roast.fifo`
+  - 設定値: `{"rate":50,"interleave":true,"idle_before_sec":30,"batch":10,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"100","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"groups":6,"lots":6}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v3-roast.fifo","queue_visibility_sec":30,"function":"sqsrp-fifo-esm","function_timeout_sec":30,"env":{"POISON_ENABLED":"true","PROCESS_DELAY_MS":"100","SPIKE_PROB":"0.03","IDEMPOTENCY":"off","REPORT_BATCH_ITEM_FAILURES":"true","SPIKE_EXTRA_SEC":"20","DELAY_BASE_SEC":"20","POISON_THRESHOLD_C":"300"},"esm":[{"state":"Enabled","batch":10,"max_concurrency":null,"report_batch_item_failures":true}]}`
+- 空き時間: 実測 669.0 秒（目標 30 秒）
+- 投入: 504 件、要求レート 50/秒、実測 51.39/秒、ロット 6、グループ 6、交互投入 true
+- 観測値: `{"late_messages":0,"lots_out_of_order":0,"regression":0,"invalid":0,"peak_groups":6,"peak_concurrency":6,"throughput_per_sec":41.33}`
+  - 順序: `{"by":"start_ms","messages":504,"lateMessages":0,"lots":36,"lotsOutOfOrder":0,"machinesOutOfOrder":0,"transitions":{"ok":504}}`
+  - 並列度: `{"messages":504,"peakConcurrentProcessing":6,"peakConcurrentGroups":6,"spanSec":12.2,"throughputPerSec":41.33,"endToEndMs":{"p50":2085,"p95":2979,"max":3399}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":504,"sqs_NumberOfMessagesSent":504,"sqsrp-fifo-esm_Invocations":54,"sqsrp-fifo-esm_Errors":0}`
+<!-- generated:end run:v3-std-g6-r2 -->
+
+**解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+### v3-std-g1-r3
+
+<!-- generated:start run:v3-std-g1-r3 -->
+- 目的: FIFO キューで、メッセージグループ数を増やすと並列度とスループットが上がり、グループ内の順序は保たれるかを見る（高スループットモードなし）
+- 条件: 条件 `g1` / 読み手 `lambda-esm` / キュー `sqsrp-v3-roast.fifo`
+  - 設定値: `{"rate":50,"interleave":true,"idle_before_sec":30,"batch":10,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"100","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"groups":1,"lots":36}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v3-roast.fifo","queue_visibility_sec":30,"function":"sqsrp-fifo-esm","function_timeout_sec":30,"env":{"POISON_ENABLED":"true","PROCESS_DELAY_MS":"100","SPIKE_PROB":"0.03","IDEMPOTENCY":"off","REPORT_BATCH_ITEM_FAILURES":"true","SPIKE_EXTRA_SEC":"20","DELAY_BASE_SEC":"20","POISON_THRESHOLD_C":"300"},"esm":[{"state":"Enabled","batch":10,"max_concurrency":null,"report_batch_item_failures":true}]}`
+- 空き時間: 実測 603.8 秒（目標 30 秒）
+- 投入: 504 件、要求レート 50/秒、実測 49.85/秒、ロット 36、グループ 1、交互投入 true
+- 観測値: `{"late_messages":0,"lots_out_of_order":0,"regression":0,"invalid":0,"peak_groups":1,"peak_concurrency":1,"throughput_per_sec":7.79}`
+  - 順序: `{"by":"start_ms","messages":504,"lateMessages":0,"lots":36,"lotsOutOfOrder":0,"machinesOutOfOrder":0,"transitions":{"ok":504}}`
+  - 並列度: `{"messages":504,"peakConcurrentProcessing":1,"peakConcurrentGroups":1,"spanSec":64.74,"throughputPerSec":7.79,"endToEndMs":{"p50":28884,"p95":52745,"max":55185}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":504,"sqs_NumberOfMessagesSent":504,"sqsrp-fifo-esm_Invocations":51,"sqsrp-fifo-esm_Errors":0}`
+<!-- generated:end run:v3-std-g1-r3 -->
+
+**解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+### v3-std-g12-r3
+
+<!-- generated:start run:v3-std-g12-r3 -->
+- 目的: FIFO キューで、メッセージグループ数を増やすと並列度とスループットが上がり、グループ内の順序は保たれるかを見る（高スループットモードなし）
+- 条件: 条件 `g12` / 読み手 `lambda-esm` / キュー `sqsrp-v3-roast.fifo`
+  - 設定値: `{"rate":50,"interleave":true,"idle_before_sec":30,"batch":10,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"100","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"groups":12,"lots":3}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v3-roast.fifo","queue_visibility_sec":30,"function":"sqsrp-fifo-esm","function_timeout_sec":30,"env":{"POISON_ENABLED":"true","PROCESS_DELAY_MS":"100","SPIKE_PROB":"0.03","IDEMPOTENCY":"off","REPORT_BATCH_ITEM_FAILURES":"true","SPIKE_EXTRA_SEC":"20","DELAY_BASE_SEC":"20","POISON_THRESHOLD_C":"300"},"esm":[{"state":"Enabled","batch":10,"max_concurrency":null,"report_batch_item_failures":true}]}`
+- 空き時間: 実測 602.9 秒（目標 30 秒）
+- 投入: 504 件、要求レート 50/秒、実測 50.77/秒、ロット 3、グループ 12、交互投入 true
+- 観測値: `{"late_messages":0,"lots_out_of_order":0,"regression":0,"invalid":0,"peak_groups":12,"peak_concurrency":12,"throughput_per_sec":51.96}`
+  - 順序: `{"by":"start_ms","messages":504,"lateMessages":0,"lots":36,"lotsOutOfOrder":0,"machinesOutOfOrder":0,"transitions":{"ok":504}}`
+  - 並列度: `{"messages":504,"peakConcurrentProcessing":12,"peakConcurrentGroups":12,"spanSec":9.7,"throughputPerSec":51.96,"endToEndMs":{"p50":575,"p95":2795,"max":4207}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":504,"sqs_NumberOfMessagesSent":504,"sqsrp-fifo-esm_Invocations":113,"sqsrp-fifo-esm_Errors":0}`
+<!-- generated:end run:v3-std-g12-r3 -->
+
+**解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+### v3-std-g6-r3
+
+<!-- generated:start run:v3-std-g6-r3 -->
+- 目的: FIFO キューで、メッセージグループ数を増やすと並列度とスループットが上がり、グループ内の順序は保たれるかを見る（高スループットモードなし）
+- 条件: 条件 `g6` / 読み手 `lambda-esm` / キュー `sqsrp-v3-roast.fifo`
+  - 設定値: `{"rate":50,"interleave":true,"idle_before_sec":30,"batch":10,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"100","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"groups":6,"lots":6}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v3-roast.fifo","queue_visibility_sec":30,"function":"sqsrp-fifo-esm","function_timeout_sec":30,"env":{"POISON_ENABLED":"true","PROCESS_DELAY_MS":"100","SPIKE_PROB":"0.03","IDEMPOTENCY":"off","REPORT_BATCH_ITEM_FAILURES":"true","SPIKE_EXTRA_SEC":"20","DELAY_BASE_SEC":"20","POISON_THRESHOLD_C":"300"},"esm":[{"state":"Enabled","batch":10,"max_concurrency":null,"report_batch_item_failures":true}]}`
+- 空き時間: 実測 669.8 秒（目標 30 秒）
+- 投入: 504 件、要求レート 50/秒、実測 51.39/秒、ロット 6、グループ 6、交互投入 true
+- 観測値: `{"late_messages":0,"lots_out_of_order":0,"regression":0,"invalid":0,"peak_groups":6,"peak_concurrency":6,"throughput_per_sec":41.97}`
+  - 順序: `{"by":"start_ms","messages":504,"lateMessages":0,"lots":36,"lotsOutOfOrder":0,"machinesOutOfOrder":0,"transitions":{"ok":504}}`
+  - 並列度: `{"messages":504,"peakConcurrentProcessing":6,"peakConcurrentGroups":6,"spanSec":12.01,"throughputPerSec":41.97,"endToEndMs":{"p50":2135,"p95":2838,"max":3279}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":504,"sqs_NumberOfMessagesSent":504,"sqsrp-fifo-esm_Invocations":54,"sqsrp-fifo-esm_Errors":0}`
+<!-- generated:end run:v3-std-g6-r3 -->
+
+**解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+## v3-ht
+
+<!-- generated:start plan:v3-ht -->
+条件ごとの集計（v3-ht）
+
+| 条件 | 回数 | late_messages（平均 [最小, 最大]） | lots_out_of_order（平均 [最小, 最大]） | regression（平均 [最小, 最大]） | invalid（平均 [最小, 最大]） | peak_groups（平均 [最小, 最大]） | peak_concurrency（平均 [最小, 最大]） | throughput_per_sec（平均 [最小, 最大]） | 判定 |
+|---|---|---|---|---|---|---|---|---|---|
+| g1 | 3 | 0 [0, 0] | 0 [0, 0] | 0 [0, 0] | 0 [0, 0] | 1 [1, 1] | 1 [1, 1] | 7.88 [7.71, 8.14] | 3 回以上 |
+| g12 | 3 | 0 [0, 0] | 0 [0, 0] | 0 [0, 0] | 0 [0, 0] | 12 [12, 12] | 12 [12, 12] | 47.26 [37.75, 52.06] | 3 回以上 |
+| g6 | 3 | 0 [0, 0] | 0 [0, 0] | 0 [0, 0] | 0 [0, 0] | 6 [6, 6] | 6 [6, 6] | 38.8 [31.7, 42.4] | 3 回以上 |
+<!-- generated:end plan:v3-ht -->
+
+**まとめ・解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+### v3-ht-g1-r1
+
+<!-- generated:start run:v3-ht-g1-r1 -->
+- 目的: FIFO キューで、メッセージグループ数を増やすと並列度とスループットが上がり、グループ内の順序は保たれるかを見る（高スループットモードあり）
+- 条件: 条件 `g1` / 読み手 `lambda-esm` / キュー `sqsrp-v3-roast-ht.fifo`
+  - 設定値: `{"rate":50,"interleave":true,"idle_before_sec":30,"batch":10,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"100","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"groups":1,"lots":36}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v3-roast-ht.fifo","queue_visibility_sec":30,"function":"sqsrp-fifo-esm","function_timeout_sec":30,"env":{"POISON_ENABLED":"true","PROCESS_DELAY_MS":"100","SPIKE_PROB":"0.03","IDEMPOTENCY":"off","REPORT_BATCH_ITEM_FAILURES":"true","SPIKE_EXTRA_SEC":"20","DELAY_BASE_SEC":"20","POISON_THRESHOLD_C":"300"},"esm":[{"state":"Enabled","batch":10,"max_concurrency":null,"report_batch_item_failures":true}]}`
+- 空き時間: 実測 never（初回）（目標 30 秒）
+- 投入: 504 件、要求レート 50/秒、実測 49.86/秒、ロット 36、グループ 1、交互投入 true
+- 観測値: `{"late_messages":0,"lots_out_of_order":0,"regression":0,"invalid":0,"peak_groups":1,"peak_concurrency":1,"throughput_per_sec":7.71}`
+  - 順序: `{"by":"start_ms","messages":504,"lateMessages":0,"lots":36,"lotsOutOfOrder":0,"machinesOutOfOrder":0,"transitions":{"ok":504}}`
+  - 並列度: `{"messages":504,"peakConcurrentProcessing":1,"peakConcurrentGroups":1,"spanSec":65.36,"throughputPerSec":7.71,"endToEndMs":{"p50":28783,"p95":53162,"max":55812}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":504,"sqs_NumberOfMessagesSent":504,"sqsrp-fifo-esm_Invocations":51,"sqsrp-fifo-esm_Errors":0}`
+<!-- generated:end run:v3-ht-g1-r1 -->
+
+**解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+### v3-ht-g12-r1
+
+<!-- generated:start run:v3-ht-g12-r1 -->
+- 目的: FIFO キューで、メッセージグループ数を増やすと並列度とスループットが上がり、グループ内の順序は保たれるかを見る（高スループットモードあり）
+- 条件: 条件 `g12` / 読み手 `lambda-esm` / キュー `sqsrp-v3-roast-ht.fifo`
+  - 設定値: `{"rate":50,"interleave":true,"idle_before_sec":30,"batch":10,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"100","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"groups":12,"lots":3}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v3-roast-ht.fifo","queue_visibility_sec":30,"function":"sqsrp-fifo-esm","function_timeout_sec":30,"env":{"POISON_ENABLED":"true","PROCESS_DELAY_MS":"100","SPIKE_PROB":"0.03","IDEMPOTENCY":"off","REPORT_BATCH_ITEM_FAILURES":"true","SPIKE_EXTRA_SEC":"20","DELAY_BASE_SEC":"20","POISON_THRESHOLD_C":"300"},"esm":[{"state":"Enabled","batch":10,"max_concurrency":null,"report_batch_item_failures":true}]}`
+- 空き時間: 実測 603.4 秒（目標 30 秒）
+- 投入: 504 件、要求レート 50/秒、実測 50.78/秒、ロット 3、グループ 12、交互投入 true
+- 観測値: `{"late_messages":0,"lots_out_of_order":0,"regression":0,"invalid":0,"peak_groups":12,"peak_concurrency":12,"throughput_per_sec":52.06}`
+  - 順序: `{"by":"start_ms","messages":504,"lateMessages":0,"lots":36,"lotsOutOfOrder":0,"machinesOutOfOrder":0,"transitions":{"ok":504}}`
+  - 並列度: `{"messages":504,"peakConcurrentProcessing":12,"peakConcurrentGroups":12,"spanSec":9.68,"throughputPerSec":52.06,"endToEndMs":{"p50":570,"p95":2641,"max":3547}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":504,"sqs_NumberOfMessagesSent":504,"sqsrp-fifo-esm_Invocations":115,"sqsrp-fifo-esm_Errors":0}`
+<!-- generated:end run:v3-ht-g12-r1 -->
+
+**解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+### v3-ht-g6-r1
+
+<!-- generated:start run:v3-ht-g6-r1 -->
+- 目的: FIFO キューで、メッセージグループ数を増やすと並列度とスループットが上がり、グループ内の順序は保たれるかを見る（高スループットモードあり）
+- 条件: 条件 `g6` / 読み手 `lambda-esm` / キュー `sqsrp-v3-roast-ht.fifo`
+  - 設定値: `{"rate":50,"interleave":true,"idle_before_sec":30,"batch":10,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"100","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"groups":6,"lots":6}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v3-roast-ht.fifo","queue_visibility_sec":30,"function":"sqsrp-fifo-esm","function_timeout_sec":30,"env":{"POISON_ENABLED":"true","PROCESS_DELAY_MS":"100","SPIKE_PROB":"0.03","IDEMPOTENCY":"off","REPORT_BATCH_ITEM_FAILURES":"true","SPIKE_EXTRA_SEC":"20","DELAY_BASE_SEC":"20","POISON_THRESHOLD_C":"300"},"esm":[{"state":"Enabled","batch":10,"max_concurrency":null,"report_batch_item_failures":true}]}`
+- 空き時間: 実測 608.8 秒（目標 30 秒）
+- 投入: 504 件、要求レート 50/秒、実測 51.4/秒、ロット 6、グループ 6、交互投入 true
+- 観測値: `{"late_messages":0,"lots_out_of_order":0,"regression":0,"invalid":0,"peak_groups":6,"peak_concurrency":6,"throughput_per_sec":42.4}`
+  - 順序: `{"by":"start_ms","messages":504,"lateMessages":0,"lots":36,"lotsOutOfOrder":0,"machinesOutOfOrder":0,"transitions":{"ok":504}}`
+  - 並列度: `{"messages":504,"peakConcurrentProcessing":6,"peakConcurrentGroups":6,"spanSec":11.89,"throughputPerSec":42.4,"endToEndMs":{"p50":2074,"p95":2587,"max":3097}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":504,"sqs_NumberOfMessagesSent":504,"sqsrp-fifo-esm_Invocations":54,"sqsrp-fifo-esm_Errors":0}`
+<!-- generated:end run:v3-ht-g6-r1 -->
+
+**解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+### v3-ht-g1-r2
+
+<!-- generated:start run:v3-ht-g1-r2 -->
+- 目的: FIFO キューで、メッセージグループ数を増やすと並列度とスループットが上がり、グループ内の順序は保たれるかを見る（高スループットモードあり）
+- 条件: 条件 `g1` / 読み手 `lambda-esm` / キュー `sqsrp-v3-roast-ht.fifo`
+  - 設定値: `{"rate":50,"interleave":true,"idle_before_sec":30,"batch":10,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"100","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"groups":1,"lots":36}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v3-roast-ht.fifo","queue_visibility_sec":30,"function":"sqsrp-fifo-esm","function_timeout_sec":30,"env":{"POISON_ENABLED":"true","PROCESS_DELAY_MS":"100","SPIKE_PROB":"0.03","IDEMPOTENCY":"off","REPORT_BATCH_ITEM_FAILURES":"true","SPIKE_EXTRA_SEC":"20","DELAY_BASE_SEC":"20","POISON_THRESHOLD_C":"300"},"esm":[{"state":"Enabled","batch":10,"max_concurrency":null,"report_batch_item_failures":true}]}`
+- 空き時間: 実測 663.9 秒（目標 30 秒）
+- 投入: 504 件、要求レート 50/秒、実測 49.85/秒、ロット 36、グループ 1、交互投入 true
+- 観測値: `{"late_messages":0,"lots_out_of_order":0,"regression":0,"invalid":0,"peak_groups":1,"peak_concurrency":1,"throughput_per_sec":7.78}`
+  - 順序: `{"by":"start_ms","messages":504,"lateMessages":0,"lots":36,"lotsOutOfOrder":0,"machinesOutOfOrder":0,"transitions":{"ok":504}}`
+  - 並列度: `{"messages":504,"peakConcurrentProcessing":1,"peakConcurrentGroups":1,"spanSec":64.74,"throughputPerSec":7.78,"endToEndMs":{"p50":28787,"p95":52547,"max":55166}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":504,"sqs_NumberOfMessagesSent":504,"sqsrp-fifo-esm_Invocations":51,"sqsrp-fifo-esm_Errors":0}`
+<!-- generated:end run:v3-ht-g1-r2 -->
+
+**解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+### v3-ht-g12-r2
+
+<!-- generated:start run:v3-ht-g12-r2 -->
+- 目的: FIFO キューで、メッセージグループ数を増やすと並列度とスループットが上がり、グループ内の順序は保たれるかを見る（高スループットモードあり）
+- 条件: 条件 `g12` / 読み手 `lambda-esm` / キュー `sqsrp-v3-roast-ht.fifo`
+  - 設定値: `{"rate":50,"interleave":true,"idle_before_sec":30,"batch":10,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"100","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"groups":12,"lots":3}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v3-roast-ht.fifo","queue_visibility_sec":30,"function":"sqsrp-fifo-esm","function_timeout_sec":30,"env":{"POISON_ENABLED":"true","PROCESS_DELAY_MS":"100","SPIKE_PROB":"0.03","IDEMPOTENCY":"off","REPORT_BATCH_ITEM_FAILURES":"true","SPIKE_EXTRA_SEC":"20","DELAY_BASE_SEC":"20","POISON_THRESHOLD_C":"300"},"esm":[{"state":"Enabled","batch":10,"max_concurrency":null,"report_batch_item_failures":true}]}`
+- 空き時間: 実測 613.6 秒（目標 30 秒）
+- 投入: 504 件、要求レート 50/秒、実測 50.78/秒、ロット 3、グループ 12、交互投入 true
+- 観測値: `{"late_messages":0,"lots_out_of_order":0,"regression":0,"invalid":0,"peak_groups":12,"peak_concurrency":12,"throughput_per_sec":51.98}`
+  - 順序: `{"by":"start_ms","messages":504,"lateMessages":0,"lots":36,"lotsOutOfOrder":0,"machinesOutOfOrder":0,"transitions":{"ok":504}}`
+  - 並列度: `{"messages":504,"peakConcurrentProcessing":12,"peakConcurrentGroups":12,"spanSec":9.7,"throughputPerSec":51.98,"endToEndMs":{"p50":1076,"p95":2832,"max":3873}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":504,"sqs_NumberOfMessagesSent":504,"sqsrp-fifo-esm_Invocations":99,"sqsrp-fifo-esm_Errors":0}`
+<!-- generated:end run:v3-ht-g12-r2 -->
+
+**解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+### v3-ht-g6-r2
+
+<!-- generated:start run:v3-ht-g6-r2 -->
+- 目的: FIFO キューで、メッセージグループ数を増やすと並列度とスループットが上がり、グループ内の順序は保たれるかを見る（高スループットモードあり）
+- 条件: 条件 `g6` / 読み手 `lambda-esm` / キュー `sqsrp-v3-roast-ht.fifo`
+  - 設定値: `{"rate":50,"interleave":true,"idle_before_sec":30,"batch":10,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"100","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"groups":6,"lots":6}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v3-roast-ht.fifo","queue_visibility_sec":30,"function":"sqsrp-fifo-esm","function_timeout_sec":30,"env":{"POISON_ENABLED":"true","PROCESS_DELAY_MS":"100","SPIKE_PROB":"0.03","IDEMPOTENCY":"off","REPORT_BATCH_ITEM_FAILURES":"true","SPIKE_EXTRA_SEC":"20","DELAY_BASE_SEC":"20","POISON_THRESHOLD_C":"300"},"esm":[{"state":"Enabled","batch":10,"max_concurrency":null,"report_batch_item_failures":true}]}`
+- 空き時間: 実測 609.4 秒（目標 30 秒）
+- 投入: 504 件、要求レート 50/秒、実測 51.4/秒、ロット 6、グループ 6、交互投入 true
+- 観測値: `{"late_messages":0,"lots_out_of_order":0,"regression":0,"invalid":0,"peak_groups":6,"peak_concurrency":6,"throughput_per_sec":31.7}`
+  - 順序: `{"by":"start_ms","messages":504,"lateMessages":0,"lots":36,"lotsOutOfOrder":0,"machinesOutOfOrder":0,"transitions":{"ok":504}}`
+  - 並列度: `{"messages":504,"peakConcurrentProcessing":6,"peakConcurrentGroups":6,"spanSec":15.9,"throughputPerSec":31.7,"endToEndMs":{"p50":4687,"p95":6097,"max":7117}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":504,"sqs_NumberOfMessagesSent":504,"sqsrp-fifo-esm_Invocations":54,"sqsrp-fifo-esm_Errors":0}`
+<!-- generated:end run:v3-ht-g6-r2 -->
+
+**解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+### v3-ht-g1-r3
+
+<!-- generated:start run:v3-ht-g1-r3 -->
+- 目的: FIFO キューで、メッセージグループ数を増やすと並列度とスループットが上がり、グループ内の順序は保たれるかを見る（高スループットモードあり）
+- 条件: 条件 `g1` / 読み手 `lambda-esm` / キュー `sqsrp-v3-roast-ht.fifo`
+  - 設定値: `{"rate":50,"interleave":true,"idle_before_sec":30,"batch":10,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"100","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"groups":1,"lots":36}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v3-roast-ht.fifo","queue_visibility_sec":30,"function":"sqsrp-fifo-esm","function_timeout_sec":30,"env":{"POISON_ENABLED":"true","PROCESS_DELAY_MS":"100","SPIKE_PROB":"0.03","IDEMPOTENCY":"off","REPORT_BATCH_ITEM_FAILURES":"true","SPIKE_EXTRA_SEC":"20","DELAY_BASE_SEC":"20","POISON_THRESHOLD_C":"300"},"esm":[{"state":"Enabled","batch":10,"max_concurrency":null,"report_batch_item_failures":true}]}`
+- 空き時間: 実測 666.0 秒（目標 30 秒）
+- 投入: 504 件、要求レート 50/秒、実測 49.87/秒、ロット 36、グループ 1、交互投入 true
+- 観測値: `{"late_messages":0,"lots_out_of_order":0,"regression":0,"invalid":0,"peak_groups":1,"peak_concurrency":1,"throughput_per_sec":8.14}`
+  - 順序: `{"by":"start_ms","messages":504,"lateMessages":0,"lots":36,"lotsOutOfOrder":0,"machinesOutOfOrder":0,"transitions":{"ok":504}}`
+  - 並列度: `{"messages":504,"peakConcurrentProcessing":1,"peakConcurrentGroups":1,"spanSec":61.88,"throughputPerSec":8.14,"endToEndMs":{"p50":27449,"p95":49931,"max":52252}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":504,"sqs_NumberOfMessagesSent":504,"sqsrp-fifo-esm_Invocations":51,"sqsrp-fifo-esm_Errors":0}`
+<!-- generated:end run:v3-ht-g1-r3 -->
+
+**解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+### v3-ht-g12-r3
+
+<!-- generated:start run:v3-ht-g12-r3 -->
+- 目的: FIFO キューで、メッセージグループ数を増やすと並列度とスループットが上がり、グループ内の順序は保たれるかを見る（高スループットモードあり）
+- 条件: 条件 `g12` / 読み手 `lambda-esm` / キュー `sqsrp-v3-roast-ht.fifo`
+  - 設定値: `{"rate":50,"interleave":true,"idle_before_sec":30,"batch":10,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"100","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"groups":12,"lots":3}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v3-roast-ht.fifo","queue_visibility_sec":30,"function":"sqsrp-fifo-esm","function_timeout_sec":30,"env":{"POISON_ENABLED":"true","PROCESS_DELAY_MS":"100","SPIKE_PROB":"0.03","IDEMPOTENCY":"off","REPORT_BATCH_ITEM_FAILURES":"true","SPIKE_EXTRA_SEC":"20","DELAY_BASE_SEC":"20","POISON_THRESHOLD_C":"300"},"esm":[{"state":"Enabled","batch":10,"max_concurrency":null,"report_batch_item_failures":true}]}`
+- 空き時間: 実測 601.5 秒（目標 30 秒）
+- 投入: 504 件、要求レート 50/秒、実測 50.77/秒、ロット 3、グループ 12、交互投入 true
+- 観測値: `{"late_messages":0,"lots_out_of_order":0,"regression":0,"invalid":0,"peak_groups":12,"peak_concurrency":12,"throughput_per_sec":37.75}`
+  - 順序: `{"by":"start_ms","messages":504,"lateMessages":0,"lots":36,"lotsOutOfOrder":0,"machinesOutOfOrder":0,"transitions":{"ok":504}}`
+  - 並列度: `{"messages":504,"peakConcurrentProcessing":12,"peakConcurrentGroups":12,"spanSec":13.35,"throughputPerSec":37.75,"endToEndMs":{"p50":4490,"p95":6434,"max":7408}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":504,"sqs_NumberOfMessagesSent":504,"sqsrp-fifo-esm_Invocations":58,"sqsrp-fifo-esm_Errors":0}`
+<!-- generated:end run:v3-ht-g12-r3 -->
+
+**解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+### v3-ht-g6-r3
+
+<!-- generated:start run:v3-ht-g6-r3 -->
+- 目的: FIFO キューで、メッセージグループ数を増やすと並列度とスループットが上がり、グループ内の順序は保たれるかを見る（高スループットモードあり）
+- 条件: 条件 `g6` / 読み手 `lambda-esm` / キュー `sqsrp-v3-roast-ht.fifo`
+  - 設定値: `{"rate":50,"interleave":true,"idle_before_sec":30,"batch":10,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"100","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"groups":6,"lots":6}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v3-roast-ht.fifo","queue_visibility_sec":30,"function":"sqsrp-fifo-esm","function_timeout_sec":30,"env":{"POISON_ENABLED":"true","PROCESS_DELAY_MS":"100","SPIKE_PROB":"0.03","IDEMPOTENCY":"off","REPORT_BATCH_ITEM_FAILURES":"true","SPIKE_EXTRA_SEC":"20","DELAY_BASE_SEC":"20","POISON_THRESHOLD_C":"300"},"esm":[{"state":"Enabled","batch":10,"max_concurrency":null,"report_batch_item_failures":true}]}`
+- 空き時間: 実測 612.9 秒（目標 30 秒）
+- 投入: 504 件、要求レート 50/秒、実測 51.41/秒、ロット 6、グループ 6、交互投入 true
+- 観測値: `{"late_messages":0,"lots_out_of_order":0,"regression":0,"invalid":0,"peak_groups":6,"peak_concurrency":6,"throughput_per_sec":42.3}`
+  - 順序: `{"by":"start_ms","messages":504,"lateMessages":0,"lots":36,"lotsOutOfOrder":0,"machinesOutOfOrder":0,"transitions":{"ok":504}}`
+  - 並列度: `{"messages":504,"peakConcurrentProcessing":6,"peakConcurrentGroups":6,"spanSec":11.91,"throughputPerSec":42.3,"endToEndMs":{"p50":2079,"p95":2777,"max":3204}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":504,"sqs_NumberOfMessagesSent":504,"sqsrp-fifo-esm_Invocations":54,"sqsrp-fifo-esm_Errors":0}`
+<!-- generated:end run:v3-ht-g6-r3 -->
+
+**解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
