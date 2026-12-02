@@ -476,7 +476,7 @@
 
 | 条件 | 回数 | sent（平均 [最小, 最大]） | duplicate_records（平均 [最小, 最大]） | keys_more_than_once（平均 [最小, 最大]） | missing（平均 [最小, 最大]） | 判定 |
 |---|---|---|---|---|---|---|
-| fixed30 | 3 | 100 [100, 100] | 1 [1, 1] | 1 [1, 1] | 0 [0, 0] | 3 回以上 |
+| fixed30 | 4 | 100 [100, 100] | 0.75 [0, 1] | 0.75 [0, 1] | 0 [0, 0] | 3 回以上 |
 <!-- generated:end plan:v1-self -->
 
 **まとめ・解釈**: TODO(interpretation)
@@ -668,6 +668,209 @@
   - V1: `{"sent":200,"ledgerRecords":206,"distinctKeys":200,"duplicateRecords":6,"missing":0,"keysProcessedMoreThanOnce":6,"receiveCountDistribution":{"1":200,"2":6},"durationMs":{"p50":20012,"p95":20022,"max":40037}}`
   - CloudWatch: `{"sqs_NumberOfMessagesReceived":206,"sqs_NumberOfMessagesSent":200,"sqsrp-v1-pipe_Invocations":206,"sqsrp-v1-pipe_Errors":0}`
 <!-- generated:end run:v1-pipe-vis30-r3 -->
+
+**解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+### v1-self-fixed30-r4
+
+<!-- generated:start run:v1-self-fixed30-r4 -->
+- 目的: 自前ワーカーで可視性 30 秒を固定したとき、処理が 30 秒を超えたメッセージが二重処理になるかを見る（ハートビートとの比較）
+- 条件: 条件 `fixed30` / 読み手 `self-worker` / キュー `sqsrp-v1-inspect`
+  - 設定値: `{"count":100,"rate":5,"visibility":30,"idle_before_sec":60,"parallel":10,"batch":1,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"note":"可視性 30 秒固定、ハートビートなし"}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v1-inspect","queue_visibility_sec":30}`
+- 空き時間: 実測 45978.9 秒（目標 60 秒）
+- 投入: 100 件、要求レート 5/秒、実測 5.02/秒、ロット 3、グループ 6、交互投入 false
+- 観測値: `{"sent":100,"duplicate_records":0,"keys_more_than_once":0,"missing":0}`
+  - V1: `{"sent":100,"ledgerRecords":100,"distinctKeys":100,"duplicateRecords":0,"missing":0,"keysProcessedMoreThanOnce":0,"receiveCountDistribution":{"1":100},"durationMs":{"p50":20017,"p95":20020,"max":40037}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":100,"sqs_NumberOfMessagesSent":100}`
+<!-- generated:end run:v1-self-fixed30-r4 -->
+
+**解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+## v2-self
+
+<!-- generated:start plan:v2-self -->
+条件ごとの集計（v2-self）
+
+| 条件 | 回数 | late_messages（平均 [最小, 最大]） | lots_out_of_order（平均 [最小, 最大]） | regression（平均 [最小, 最大]） | invalid（平均 [最小, 最大]） | peak_groups（平均 [最小, 最大]） | peak_concurrency（平均 [最小, 最大]） | throughput_per_sec（平均 [最小, 最大]） | 判定 |
+|---|---|---|---|---|---|---|---|---|---|
+| self1 | 5 | 239.4 [213, 272] | 30 [30, 30] | 239.2 [213, 272] | 66.4 [57, 78] | 1.4 [1, 2] | 2 [1, 4] | 1.76 [1.7, 1.92] | 3 回以上 |
+<!-- generated:end plan:v2-self -->
+
+**まとめ・解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+### v2-self-self1-r1
+
+<!-- generated:start run:v2-self-self1-r1 -->
+- 目的: 標準キュー自体がどれだけ順序を崩すかを、自前ワーカー 1 本（並列なし、1 件ずつ受信）で見る
+- 条件: 条件 `self1` / 読み手 `self-worker` / キュー `sqsrp-v2-roast-std`
+  - 設定値: `{"lots":5,"groups":6,"rate":25,"interleave":true,"idle_before_sec":30,"parallel":1,"batch":1,"worker_visibility":60,"note":"自前ワーカー 1 本","env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"}}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v2-roast-std","queue_visibility_sec":60}`
+- 空き時間: 実測 48994.5 秒（目標 30 秒）
+- 投入: 420 件、要求レート 25/秒、実測 25.26/秒、ロット 5、グループ 6、交互投入 true
+- 観測値: `{"late_messages":272,"lots_out_of_order":30,"regression":272,"invalid":66,"peak_groups":1,"peak_concurrency":1,"throughput_per_sec":1.7}`
+  - 順序: `{"by":"receive_order","messages":420,"lateMessages":272,"lots":30,"lotsOutOfOrder":30,"machinesOutOfOrder":6,"transitions":{"ok":82,"regression":272,"invalid":66}}`
+  - 順序（開始時刻基準）: `{"by":"start_ms","messages":420,"lateMessages":272,"lots":30,"lotsOutOfOrder":30,"machinesOutOfOrder":6,"transitions":{"ok":82,"regression":272,"invalid":66}}`
+  - 並列度: `{"messages":420,"peakConcurrentProcessing":1,"peakConcurrentGroups":1,"spanSec":246.44,"throughputPerSec":1.7,"endToEndMs":{"p50":132147,"p95":238701,"max":248679}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":420,"sqs_NumberOfMessagesSent":420}`
+<!-- generated:end run:v2-self-self1-r1 -->
+
+**解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+### v2-self-self1-r2
+
+<!-- generated:start run:v2-self-self1-r2 -->
+- 目的: 標準キュー自体がどれだけ順序を崩すかを、自前ワーカー 1 本（並列なし、1 件ずつ受信）で見る
+- 条件: 条件 `self1` / 読み手 `self-worker` / キュー `sqsrp-v2-roast-std`
+  - 設定値: `{"lots":5,"groups":6,"rate":25,"interleave":true,"idle_before_sec":30,"parallel":1,"batch":1,"worker_visibility":60,"note":"自前ワーカー 1 本","env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"}}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v2-roast-std","queue_visibility_sec":60}`
+- 空き時間: 実測 873.8 秒（目標 30 秒）
+- 投入: 420 件、要求レート 25/秒、実測 25.26/秒、ロット 5、グループ 6、交互投入 true
+- 観測値: `{"late_messages":213,"lots_out_of_order":30,"regression":213,"invalid":57,"peak_groups":2,"peak_concurrency":3,"throughput_per_sec":1.73}`
+  - 順序: `{"by":"receive_order","messages":420,"lateMessages":213,"lots":30,"lotsOutOfOrder":30,"machinesOutOfOrder":6,"transitions":{"regression":213,"invalid":57,"ok":150}}`
+  - 順序（開始時刻基準）: `{"by":"start_ms","messages":420,"lateMessages":212,"lots":30,"lotsOutOfOrder":30,"machinesOutOfOrder":6,"transitions":{"regression":213,"invalid":57,"ok":150}}`
+  - 並列度: `{"messages":420,"peakConcurrentProcessing":3,"peakConcurrentGroups":2,"spanSec":242.62,"throughputPerSec":1.73,"endToEndMs":{"p50":111178,"p95":215710,"max":226251}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":420,"sqs_NumberOfMessagesSent":420}`
+<!-- generated:end run:v2-self-self1-r2 -->
+
+**解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+### v2-self-self1-r3
+
+<!-- generated:start run:v2-self-self1-r3 -->
+- 目的: 標準キュー自体がどれだけ順序を崩すかを、自前ワーカー 1 本（並列なし、1 件ずつ受信）で見る
+- 条件: 条件 `self1` / 読み手 `self-worker` / キュー `sqsrp-v2-roast-std`
+  - 設定値: `{"lots":5,"groups":6,"rate":25,"interleave":true,"idle_before_sec":30,"parallel":1,"batch":1,"worker_visibility":60,"note":"自前ワーカー 1 本","env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"}}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v2-roast-std","queue_visibility_sec":60}`
+- 空き時間: 実測 910.6 秒（目標 30 秒）
+- 投入: 420 件、要求レート 25/秒、実測 25.26/秒、ロット 5、グループ 6、交互投入 true
+- 観測値: `{"late_messages":235,"lots_out_of_order":30,"regression":234,"invalid":60,"peak_groups":2,"peak_concurrency":4,"throughput_per_sec":1.92}`
+  - 順序: `{"by":"receive_order","messages":420,"lateMessages":235,"lots":30,"lotsOutOfOrder":30,"machinesOutOfOrder":6,"transitions":{"regression":234,"invalid":60,"ok":126}}`
+  - 順序（開始時刻基準）: `{"by":"start_ms","messages":420,"lateMessages":232,"lots":30,"lotsOutOfOrder":30,"machinesOutOfOrder":6,"transitions":{"regression":234,"invalid":60,"ok":126}}`
+  - 並列度: `{"messages":420,"peakConcurrentProcessing":4,"peakConcurrentGroups":2,"spanSec":219.22,"throughputPerSec":1.92,"endToEndMs":{"p50":86590,"p95":194169,"max":203978}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":420,"sqs_NumberOfMessagesSent":420}`
+<!-- generated:end run:v2-self-self1-r3 -->
+
+**解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+### v2-self-self1-r4
+
+<!-- generated:start run:v2-self-self1-r4 -->
+- 目的: 標準キュー自体がどれだけ順序を崩すかを、自前ワーカー 1 本（並列なし、1 件ずつ受信）で見る
+- 条件: 条件 `self1` / 読み手 `self-worker` / キュー `sqsrp-v2-roast-std`
+  - 設定値: `{"lots":5,"groups":6,"rate":25,"interleave":true,"idle_before_sec":30,"parallel":1,"batch":1,"worker_visibility":60,"note":"自前ワーカー 1 本","env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"}}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v2-roast-std","queue_visibility_sec":60}`
+- 空き時間: 実測 1883.0 秒（目標 30 秒）
+- 投入: 420 件、要求レート 25/秒、実測 25.26/秒、ロット 5、グループ 6、交互投入 true
+- 観測値: `{"late_messages":260,"lots_out_of_order":30,"regression":260,"invalid":71,"peak_groups":1,"peak_concurrency":1,"throughput_per_sec":1.7}`
+  - 順序: `{"by":"receive_order","messages":420,"lateMessages":260,"lots":30,"lotsOutOfOrder":30,"machinesOutOfOrder":6,"transitions":{"regression":260,"invalid":71,"ok":89}}`
+  - 順序（開始時刻基準）: `{"by":"start_ms","messages":420,"lateMessages":260,"lots":30,"lotsOutOfOrder":30,"machinesOutOfOrder":6,"transitions":{"regression":260,"invalid":71,"ok":89}}`
+  - 並列度: `{"messages":420,"peakConcurrentProcessing":1,"peakConcurrentGroups":1,"spanSec":246.4,"throughputPerSec":1.7,"endToEndMs":{"p50":130228,"p95":237148,"max":249502}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":420,"sqs_NumberOfMessagesSent":420}`
+<!-- generated:end run:v2-self-self1-r4 -->
+
+**解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+### v2-self-self1-r5
+
+<!-- generated:start run:v2-self-self1-r5 -->
+- 目的: 標準キュー自体がどれだけ順序を崩すかを、自前ワーカー 1 本（並列なし、1 件ずつ受信）で見る
+- 条件: 条件 `self1` / 読み手 `self-worker` / キュー `sqsrp-v2-roast-std`
+  - 設定値: `{"lots":5,"groups":6,"rate":25,"interleave":true,"idle_before_sec":30,"parallel":1,"batch":1,"worker_visibility":60,"note":"自前ワーカー 1 本","env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"}}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v2-roast-std","queue_visibility_sec":60}`
+- 空き時間: 実測 1053.5 秒（目標 30 秒）
+- 投入: 420 件、要求レート 25/秒、実測 25.26/秒、ロット 5、グループ 6、交互投入 true
+- 観測値: `{"late_messages":217,"lots_out_of_order":30,"regression":217,"invalid":78,"peak_groups":1,"peak_concurrency":1,"throughput_per_sec":1.74}`
+  - 順序: `{"by":"receive_order","messages":420,"lateMessages":217,"lots":30,"lotsOutOfOrder":30,"machinesOutOfOrder":6,"transitions":{"ok":125,"regression":217,"invalid":78}}`
+  - 順序（開始時刻基準）: `{"by":"start_ms","messages":420,"lateMessages":217,"lots":30,"lotsOutOfOrder":30,"machinesOutOfOrder":6,"transitions":{"ok":125,"regression":217,"invalid":78}}`
+  - 並列度: `{"messages":420,"peakConcurrentProcessing":1,"peakConcurrentGroups":1,"spanSec":241.69,"throughputPerSec":1.74,"endToEndMs":{"p50":129432,"p95":232913,"max":243923}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":420,"sqs_NumberOfMessagesSent":420}`
+<!-- generated:end run:v2-self-self1-r5 -->
+
+**解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+## v2-lambda
+
+<!-- generated:start plan:v2-lambda -->
+条件ごとの集計（v2-lambda）
+
+| 条件 | 回数 | late_messages（平均 [最小, 最大]） | lots_out_of_order（平均 [最小, 最大]） | regression（平均 [最小, 最大]） | invalid（平均 [最小, 最大]） | peak_groups（平均 [最小, 最大]） | peak_concurrency（平均 [最小, 最大]） | throughput_per_sec（平均 [最小, 最大]） | 判定 |
+|---|---|---|---|---|---|---|---|---|---|
+| parallel5 | 3 | 142.33 [139, 148] | 28.67 [28, 30] | 141.67 [139, 147] | 81 [75, 86] | 4 [4, 4] | 5 [5, 5] | 25.82 [25.72, 25.9] | 3 回以上 |
+<!-- generated:end plan:v2-lambda -->
+
+**まとめ・解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+### v2-lambda-parallel5-r1
+
+<!-- generated:start run:v2-lambda-parallel5-r1 -->
+- 目的: Lambda の並列処理（MaximumConcurrency 5）で、焙煎機ごとの順序がどれだけ崩れるかを見る（自前ワーカー 1 本との比較）
+- 条件: 条件 `parallel5` / 読み手 `lambda-esm` / キュー `sqsrp-v2-roast-std`
+  - 設定値: `{"lots":5,"groups":6,"rate":25,"interleave":true,"idle_before_sec":30,"max_concurrency":5,"batch":10,"note":"Lambda 並列（MaximumConcurrency 5）","env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"}}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v2-roast-std","queue_visibility_sec":60,"function":"sqsrp-v2-esm","function_timeout_sec":30,"env":{"POISON_ENABLED":"true","PROCESS_DELAY_MS":"0","SPIKE_PROB":"0.03","IDEMPOTENCY":"off","REPORT_BATCH_ITEM_FAILURES":"true","SPIKE_EXTRA_SEC":"20","DELAY_BASE_SEC":"20","POISON_THRESHOLD_C":"300"},"esm":[{"state":"Enabled","batch":10,"max_concurrency":5,"report_batch_item_failures":true}]}`
+- 空き時間: 実測 50802.9 秒（目標 30 秒）
+- 投入: 420 件、要求レート 25/秒、実測 25.26/秒、ロット 5、グループ 6、交互投入 true
+- 観測値: `{"late_messages":139,"lots_out_of_order":28,"regression":139,"invalid":82,"peak_groups":4,"peak_concurrency":5,"throughput_per_sec":25.85}`
+  - 順序: `{"by":"start_ms","messages":420,"lateMessages":139,"lots":30,"lotsOutOfOrder":28,"machinesOutOfOrder":6,"transitions":{"ok":199,"regression":139,"invalid":82}}`
+  - 並列度: `{"messages":420,"peakConcurrentProcessing":5,"peakConcurrentGroups":4,"spanSec":16.25,"throughputPerSec":25.85,"endToEndMs":{"p50":236,"p95":1397,"max":2936}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":420,"sqs_NumberOfMessagesSent":420,"sqsrp-v2-esm_Invocations":149,"sqsrp-v2-esm_Errors":0}`
+<!-- generated:end run:v2-lambda-parallel5-r1 -->
+
+**解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+### v2-lambda-parallel5-r2
+
+<!-- generated:start run:v2-lambda-parallel5-r2 -->
+- 目的: Lambda の並列処理（MaximumConcurrency 5）で、焙煎機ごとの順序がどれだけ崩れるかを見る（自前ワーカー 1 本との比較）
+- 条件: 条件 `parallel5` / 読み手 `lambda-esm` / キュー `sqsrp-v2-roast-std`
+  - 設定値: `{"lots":5,"groups":6,"rate":25,"interleave":true,"idle_before_sec":30,"max_concurrency":5,"batch":10,"note":"Lambda 並列（MaximumConcurrency 5）","env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"}}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v2-roast-std","queue_visibility_sec":60,"function":"sqsrp-v2-esm","function_timeout_sec":30,"env":{"POISON_ENABLED":"true","PROCESS_DELAY_MS":"0","SPIKE_PROB":"0.03","IDEMPOTENCY":"off","REPORT_BATCH_ITEM_FAILURES":"true","SPIKE_EXTRA_SEC":"20","DELAY_BASE_SEC":"20","POISON_THRESHOLD_C":"300"},"esm":[{"state":"Enabled","batch":10,"max_concurrency":5,"report_batch_item_failures":true}]}`
+- 空き時間: 実測 940.1 秒（目標 30 秒）
+- 投入: 420 件、要求レート 25/秒、実測 25.26/秒、ロット 5、グループ 6、交互投入 true
+- 観測値: `{"late_messages":148,"lots_out_of_order":30,"regression":147,"invalid":75,"peak_groups":4,"peak_concurrency":5,"throughput_per_sec":25.72}`
+  - 順序: `{"by":"start_ms","messages":420,"lateMessages":148,"lots":30,"lotsOutOfOrder":30,"machinesOutOfOrder":6,"transitions":{"regression":147,"invalid":75,"ok":198}}`
+  - 並列度: `{"messages":420,"peakConcurrentProcessing":5,"peakConcurrentGroups":4,"spanSec":16.33,"throughputPerSec":25.72,"endToEndMs":{"p50":228,"p95":1270,"max":2258}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":420,"sqs_NumberOfMessagesSent":420,"sqsrp-v2-esm_Invocations":154,"sqsrp-v2-esm_Errors":0}`
+<!-- generated:end run:v2-lambda-parallel5-r2 -->
+
+**解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+### v2-lambda-parallel5-r3
+
+<!-- generated:start run:v2-lambda-parallel5-r3 -->
+- 目的: Lambda の並列処理（MaximumConcurrency 5）で、焙煎機ごとの順序がどれだけ崩れるかを見る（自前ワーカー 1 本との比較）
+- 条件: 条件 `parallel5` / 読み手 `lambda-esm` / キュー `sqsrp-v2-roast-std`
+  - 設定値: `{"lots":5,"groups":6,"rate":25,"interleave":true,"idle_before_sec":30,"max_concurrency":5,"batch":10,"note":"Lambda 並列（MaximumConcurrency 5）","env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"}}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v2-roast-std","queue_visibility_sec":60,"function":"sqsrp-v2-esm","function_timeout_sec":30,"env":{"POISON_ENABLED":"true","PROCESS_DELAY_MS":"0","SPIKE_PROB":"0.03","IDEMPOTENCY":"off","REPORT_BATCH_ITEM_FAILURES":"true","SPIKE_EXTRA_SEC":"20","DELAY_BASE_SEC":"20","POISON_THRESHOLD_C":"300"},"esm":[{"state":"Enabled","batch":10,"max_concurrency":5,"report_batch_item_failures":true}]}`
+- 空き時間: 実測 3127.2 秒（目標 30 秒）
+- 投入: 420 件、要求レート 25/秒、実測 25.26/秒、ロット 5、グループ 6、交互投入 true
+- 観測値: `{"late_messages":140,"lots_out_of_order":28,"regression":139,"invalid":86,"peak_groups":4,"peak_concurrency":5,"throughput_per_sec":25.9}`
+  - 順序: `{"by":"start_ms","messages":420,"lateMessages":140,"lots":30,"lotsOutOfOrder":28,"machinesOutOfOrder":6,"transitions":{"regression":139,"invalid":86,"ok":195}}`
+  - 並列度: `{"messages":420,"peakConcurrentProcessing":5,"peakConcurrentGroups":4,"spanSec":16.21,"throughputPerSec":25.9,"endToEndMs":{"p50":207,"p95":1175,"max":2048}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":420,"sqs_NumberOfMessagesSent":420,"sqsrp-v2-esm_Invocations":164,"sqsrp-v2-esm_Errors":0}`
+<!-- generated:end run:v2-lambda-parallel5-r3 -->
 
 **解釈**: TODO(interpretation)
 

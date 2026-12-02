@@ -2,20 +2,43 @@
 # Run trials of several plans in interleaved order (A B A B ...) when the conditions cannot share one plan file
 # (the reader is plan-level, so e.g. self worker vs. Lambda need two plans).
 #
-# usage: scripts/interleave.sh <reps> <plan.yaml>:<condition> [<plan.yaml>:<condition> ...]
-#   runs rep 1 of every pair, then rep 2, ... and stops at the first failing trial.
-#   A trial that is already complete (all phases in its state file) is skipped by `trial` itself.
-#   A trial that failed in seed must not be resumed: add a rep and rerun with a higher <reps> instead.
+# usage: scripts/interleave.sh <reps> <plan.yaml>:<condition> [...]      rep 1 of every pair, then rep 2, ...
+#        scripts/interleave.sh runs <plan.yaml>:<condition>-r<n> [...]   explicit runs, in the given order
+#
+# Stops at the first failing trial. A trial that failed in seed must not be resumed: run a new rep instead.
+#
+# Readers keep consuming for a short while after they report "stopped": an ESM that is already "Disabled" was seen
+# processing messages for ~12 s, and a pipe that was stopping leaked into the next trial. So every trial waits
+# QUIET_SEC first, and after it the ledger must show only the plan's own reader (otherwise: stop, the run is dirty).
 set -euo pipefail
-reps="$1"; shift
-for r in $(seq 1 "$reps"); do
-  for pc in "$@"; do
-    plan="${pc%%:*}"; cond="${pc##*:}"
-    echo "=== $(date -u +%FT%TZ) $plan $cond-r$r"
-    if ! npx tsx src/cli/trial.ts --plan "$plan" --run "$cond-r$r" --metrics-wait 150; then
-      echo "STOPPED at $plan $cond-r$r"
-      exit 3
-    fi
+QUIET_SEC="${QUIET_SEC:-90}"
+mode="$1"; shift
+
+one() {
+  local plan="$1" run="$2"
+  echo "=== $(date -u +%FT%TZ) $plan $run (quiet ${QUIET_SEC}s first)"
+  sleep "$QUIET_SEC"
+  if ! npx tsx src/cli/trial.ts --plan "$plan" --run "$run" --metrics-wait 150; then
+    echo "STOPPED at $plan $run"
+    exit 3
+  fi
+  local id
+  id="$(sed -n 's/^plan: *//p' "$plan")-$run"
+  if ! node -e '
+    const d = require(process.argv[1]);
+    const bad = (d.readers_seen || []).filter((r) => r !== d.reader_kind);
+    if (bad.length) { console.log(`READER CONFLICT in ${d.run_id}: ${JSON.stringify(d.readers_seen)}`); process.exit(1); }
+  ' "$PWD/docs/poc/data/$id.json"; then
+    echo "STOPPED after $plan $run (dirty: another reader processed its messages)"
+    exit 4
+  fi
+}
+
+if [ "$mode" = runs ]; then
+  for pr in "$@"; do one "${pr%%:*}" "${pr##*:}"; done
+else
+  for r in $(seq 1 "$mode"); do
+    for pc in "$@"; do one "${pc%%:*}" "${pc##*:}-r$r"; done
   done
-done
+fi
 echo "=== $(date -u +%FT%TZ) all done"

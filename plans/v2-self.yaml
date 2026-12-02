@@ -7,6 +7,6 @@ queue: sqsrp-v2-roast-std
 common: { lots: 5, groups: 6, rate: 25, interleave: true, idle_before_sec: 30, parallel: 1, batch: 1, worker_visibility: 60 }
 conditions:
   self1: { note: 自前ワーカー 1 本 }
-repeat: 3
+repeat: 5  # r2 and r3 are dirty (V2 ESM consumed after Disabled); r4 and r5 replace them
 drain: { until: empty, timeout_sec: 900, settle_sec: 10 }
-limits: { max_total_messages: 1260, max_total_minutes: 60 }
+limits: { max_total_messages: 2100, max_total_minutes: 120 }
