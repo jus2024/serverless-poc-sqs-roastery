@@ -1,0 +1,12 @@
+# V2 (self worker x 1): order of the standard queue itself. Paired with v2-lambda.yaml (run interleaved).
+plan: v2-self
+purpose: 標準キュー自体がどれだけ順序を崩すかを、自前ワーカー 1 本（並列なし、1 件ずつ受信）で見る
+scenario: v2
+reader: self-worker
+queue: sqsrp-v2-roast-std
+common: { lots: 5, groups: 6, rate: 25, interleave: true, idle_before_sec: 30, parallel: 1, batch: 1, worker_visibility: 60 }
+conditions:
+  self1: { note: 自前ワーカー 1 本 }
+repeat: 3
+drain: { until: empty, timeout_sec: 900, settle_sec: 10 }
+limits: { max_total_messages: 1260, max_total_minutes: 60 }

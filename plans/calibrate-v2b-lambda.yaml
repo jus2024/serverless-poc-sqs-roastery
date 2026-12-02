@@ -1,0 +1,16 @@
+# V2 calibration (redo on EC2): interleaved seeding, rate 5 / 25, Lambda in parallel.
+# The first V2 calibration (v2-calibrate) ran with a capped seeder and without interleaving; this replaces it.
+plan: v2-calibrate2
+calibrate: true
+purpose: V2 の本番値（25 件/秒・交互投入）を確かめる。新しいシーダの実測レートと、Lambda 並列での順序崩れの出方を見る
+scenario: v2
+reader: lambda-esm
+fn: sqsrp-v2-esm
+queue: sqsrp-v2-roast-std
+common: { lots: 5, groups: 6, interleave: true, idle_before_sec: 30, max_concurrency: 5, batch: 10 }
+conditions:
+  rate5: { rate: 5 }
+  rate25: { rate: 25 }
+repeat: 1
+drain: { until: empty, timeout_sec: 300, settle_sec: 10 }
+limits: { max_total_messages: 1000, max_total_minutes: 40 }

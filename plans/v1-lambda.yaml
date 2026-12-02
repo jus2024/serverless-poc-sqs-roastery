@@ -1,0 +1,21 @@
+# V1 (Lambda ESM): visibility 30 s / 360 s x idempotency off / on. Function timeout 60 s, spike 40 s.
+plan: v1-lambda
+purpose: 可視性タイムアウトが処理時間より短いと二重処理が起きるか、冪等化で二重記録を防げるかを確かめる
+scenario: v1
+reader: lambda-esm
+fn: sqsrp-v1-esm
+queue: sqsrp-v1-inspect
+common:
+  count: 200
+  rate: 5
+  timeout: 60
+  idle_before_sec: 60
+  env: { DELAY_BASE_SEC: "20", SPIKE_EXTRA_SEC: "20", SPIKE_PROB: "0.03" }
+conditions:
+  vis30-idem-off: { visibility: 30, env: { IDEMPOTENCY: "off" } }
+  vis30-idem-on: { visibility: 30, env: { IDEMPOTENCY: "on" } }
+  vis360-idem-off: { visibility: 360, env: { IDEMPOTENCY: "off" } }
+  vis360-idem-on: { visibility: 360, env: { IDEMPOTENCY: "on" } }
+repeat: 3
+drain: { until: empty, timeout_sec: 900, settle_sec: 10 }
+limits: { max_total_messages: 2400, max_total_minutes: 240 }

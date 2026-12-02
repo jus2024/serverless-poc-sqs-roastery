@@ -1,0 +1,13 @@
+# V2 (Lambda ESM in parallel, MaximumConcurrency 5, batch 10): order after parallel processing. Paired with v2-self.yaml.
+plan: v2-lambda
+purpose: Lambda の並列処理（MaximumConcurrency 5）で、焙煎機ごとの順序がどれだけ崩れるかを見る（自前ワーカー 1 本との比較）
+scenario: v2
+reader: lambda-esm
+fn: sqsrp-v2-esm
+queue: sqsrp-v2-roast-std
+common: { lots: 5, groups: 6, rate: 25, interleave: true, idle_before_sec: 30, max_concurrency: 5, batch: 10 }
+conditions:
+  parallel5: { note: Lambda 並列（MaximumConcurrency 5） }
+repeat: 3
+drain: { until: empty, timeout_sec: 300, settle_sec: 10 }
+limits: { max_total_messages: 1260, max_total_minutes: 40 }

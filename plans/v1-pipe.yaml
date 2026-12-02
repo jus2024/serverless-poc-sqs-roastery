@@ -1,0 +1,20 @@
+# V1 (Pipe created by `ops pipe create-v1`): visibility 30 s, same spike settings as v1-lambda.yaml. Run only if the pipe was created.
+plan: v1-pipe
+purpose: EventBridge Pipes（SQS ソース）で、可視性 30 秒・処理 40 秒の spike が二重処理になるかを見る
+scenario: v1
+reader: pipe
+fn: sqsrp-v1-pipe
+pipe: sqsrp-v1-pipe
+queue: sqsrp-v1-inspect
+common:
+  count: 200
+  rate: 5
+  visibility: 30
+  timeout: 60
+  idle_before_sec: 60
+  env: { DELAY_BASE_SEC: "20", SPIKE_EXTRA_SEC: "20", SPIKE_PROB: "0.03", IDEMPOTENCY: "off" }
+conditions:
+  vis30: { note: Pipe、可視性 30 秒 }
+repeat: 3
+drain: { until: empty, timeout_sec: 900, settle_sec: 10 }
+limits: { max_total_messages: 600, max_total_minutes: 1800 }  # wall clock since the first trial; r1 finished, the stop for r2 came from an idle gap, not run time

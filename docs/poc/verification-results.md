@@ -235,3 +235,372 @@
 **解釈**: TODO(interpretation)
 
 **残る交絡**: TODO(confounds)
+
+## v1-lambda
+
+<!-- generated:start plan:v1-lambda -->
+条件ごとの集計（v1-lambda）
+
+| 条件 | 回数 | sent（平均 [最小, 最大]） | duplicate_records（平均 [最小, 最大]） | keys_more_than_once（平均 [最小, 最大]） | missing（平均 [最小, 最大]） | 判定 |
+|---|---|---|---|---|---|---|
+| vis30-idem-off | 3 | 200 [200, 200] | 5.67 [4, 8] | 5.67 [4, 8] | 0 [0, 0] | 3 回以上 |
+| vis30-idem-on | 3 | 200 [200, 200] | 0 [0, 0] | 0 [0, 0] | 0 [0, 0] | 3 回以上 |
+| vis360-idem-off | 3 | 200 [200, 200] | 0.33 [0, 1] | 0.33 [0, 1] | 0 [0, 0] | 3 回以上 |
+| vis360-idem-on | 3 | 200 [200, 200] | 0 [0, 0] | 0 [0, 0] | 0 [0, 0] | 3 回以上 |
+<!-- generated:end plan:v1-lambda -->
+
+**まとめ・解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+### v1-lambda-vis30-idem-off-r1
+
+<!-- generated:start run:v1-lambda-vis30-idem-off-r1 -->
+- 目的: 可視性タイムアウトが処理時間より短いと二重処理が起きるか、冪等化で二重記録を防げるかを確かめる
+- 条件: 条件 `vis30-idem-off` / 読み手 `lambda-esm` / キュー `sqsrp-v1-inspect`
+  - 設定値: `{"count":200,"rate":5,"timeout":60,"idle_before_sec":60,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"visibility":30}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v1-inspect","queue_visibility_sec":30,"function":"sqsrp-v1-esm","function_timeout_sec":60,"env":{"POISON_ENABLED":"true","PROCESS_DELAY_MS":"0","SPIKE_PROB":"0.03","IDEMPOTENCY":"off","REPORT_BATCH_ITEM_FAILURES":"false","SPIKE_EXTRA_SEC":"20","DELAY_BASE_SEC":"20","POISON_THRESHOLD_C":"300"},"esm":[{"state":"Enabled","batch":1,"max_concurrency":null,"report_batch_item_failures":false}]}`
+- 空き時間: 実測 28603.2 秒（目標 60 秒）
+- 投入: 200 件、要求レート 5/秒、実測 5.01/秒、ロット 3、グループ 6、交互投入 false
+- 観測値: `{"sent":200,"duplicate_records":5,"keys_more_than_once":5,"missing":0}`
+  - V1: `{"sent":200,"ledgerRecords":205,"distinctKeys":200,"duplicateRecords":5,"missing":0,"keysProcessedMoreThanOnce":5,"receiveCountDistribution":{"1":200,"2":5},"durationMs":{"p50":20012,"p95":20023,"max":40025}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":611,"sqs_NumberOfMessagesSent":600,"sqsrp-v1-esm_Invocations":611,"sqsrp-v1-esm_Errors":0}`
+<!-- generated:end run:v1-lambda-vis30-idem-off-r1 -->
+
+**解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+### v1-lambda-vis30-idem-on-r1
+
+<!-- generated:start run:v1-lambda-vis30-idem-on-r1 -->
+- 目的: 可視性タイムアウトが処理時間より短いと二重処理が起きるか、冪等化で二重記録を防げるかを確かめる
+- 条件: 条件 `vis30-idem-on` / 読み手 `lambda-esm` / キュー `sqsrp-v1-inspect`
+  - 設定値: `{"count":200,"rate":5,"timeout":60,"idle_before_sec":60,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"on","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"visibility":30}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v1-inspect","queue_visibility_sec":30,"function":"sqsrp-v1-esm","function_timeout_sec":60,"env":{"POISON_ENABLED":"true","PROCESS_DELAY_MS":"0","SPIKE_PROB":"0.03","IDEMPOTENCY":"on","REPORT_BATCH_ITEM_FAILURES":"false","SPIKE_EXTRA_SEC":"20","DELAY_BASE_SEC":"20","POISON_THRESHOLD_C":"300"},"esm":[{"state":"Enabled","batch":1,"max_concurrency":null,"report_batch_item_failures":false}]}`
+- 空き時間: 実測 82.0 秒（目標 60 秒）
+- 投入: 200 件、要求レート 5/秒、実測 5.01/秒、ロット 3、グループ 6、交互投入 false
+- 観測値: `{"sent":200,"duplicate_records":0,"keys_more_than_once":0,"missing":0}`
+  - V1: `{"sent":200,"ledgerRecords":200,"distinctKeys":200,"duplicateRecords":0,"missing":0,"keysProcessedMoreThanOnce":0,"receiveCountDistribution":{"1":200},"durationMs":{"p50":20012,"p95":20024,"max":40029}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":610,"sqs_NumberOfMessagesSent":600,"sqsrp-v1-esm_Invocations":610,"sqsrp-v1-esm_Errors":0}`
+<!-- generated:end run:v1-lambda-vis30-idem-on-r1 -->
+
+**解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+### v1-lambda-vis360-idem-off-r1
+
+<!-- generated:start run:v1-lambda-vis360-idem-off-r1 -->
+- 目的: 可視性タイムアウトが処理時間より短いと二重処理が起きるか、冪等化で二重記録を防げるかを確かめる
+- 条件: 条件 `vis360-idem-off` / 読み手 `lambda-esm` / キュー `sqsrp-v1-inspect`
+  - 設定値: `{"count":200,"rate":5,"timeout":60,"idle_before_sec":60,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"visibility":360}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v1-inspect","queue_visibility_sec":360,"function":"sqsrp-v1-esm","function_timeout_sec":60,"env":{"POISON_ENABLED":"true","PROCESS_DELAY_MS":"0","SPIKE_PROB":"0.03","IDEMPOTENCY":"off","REPORT_BATCH_ITEM_FAILURES":"false","SPIKE_EXTRA_SEC":"20","DELAY_BASE_SEC":"20","POISON_THRESHOLD_C":"300"},"esm":[{"state":"Enabled","batch":1,"max_concurrency":null,"report_batch_item_failures":false}]}`
+- 空き時間: 実測 62.0 秒（目標 60 秒）
+- 投入: 200 件、要求レート 5/秒、実測 5.01/秒、ロット 3、グループ 6、交互投入 false
+- 観測値: `{"sent":200,"duplicate_records":0,"keys_more_than_once":0,"missing":0}`
+  - V1: `{"sent":200,"ledgerRecords":200,"distinctKeys":200,"duplicateRecords":0,"missing":0,"keysProcessedMoreThanOnce":0,"receiveCountDistribution":{"1":200},"durationMs":{"p50":20014,"p95":20024,"max":40027}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":602,"sqs_NumberOfMessagesSent":600,"sqsrp-v1-esm_Invocations":602,"sqsrp-v1-esm_Errors":0}`
+<!-- generated:end run:v1-lambda-vis360-idem-off-r1 -->
+
+**解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+### v1-lambda-vis360-idem-on-r1
+
+<!-- generated:start run:v1-lambda-vis360-idem-on-r1 -->
+- 目的: 可視性タイムアウトが処理時間より短いと二重処理が起きるか、冪等化で二重記録を防げるかを確かめる
+- 条件: 条件 `vis360-idem-on` / 読み手 `lambda-esm` / キュー `sqsrp-v1-inspect`
+  - 設定値: `{"count":200,"rate":5,"timeout":60,"idle_before_sec":60,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"on","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"visibility":360}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v1-inspect","queue_visibility_sec":360,"function":"sqsrp-v1-esm","function_timeout_sec":60,"env":{"POISON_ENABLED":"true","PROCESS_DELAY_MS":"0","SPIKE_PROB":"0.03","IDEMPOTENCY":"on","REPORT_BATCH_ITEM_FAILURES":"false","SPIKE_EXTRA_SEC":"20","DELAY_BASE_SEC":"20","POISON_THRESHOLD_C":"300"},"esm":[{"state":"Enabled","batch":1,"max_concurrency":null,"report_batch_item_failures":false}]}`
+- 空き時間: 実測 69.0 秒（目標 60 秒）
+- 投入: 200 件、要求レート 5/秒、実測 5.01/秒、ロット 3、グループ 6、交互投入 false
+- 観測値: `{"sent":200,"duplicate_records":0,"keys_more_than_once":0,"missing":0}`
+  - V1: `{"sent":200,"ledgerRecords":200,"distinctKeys":200,"duplicateRecords":0,"missing":0,"keysProcessedMoreThanOnce":0,"receiveCountDistribution":{"1":200},"durationMs":{"p50":20010,"p95":40004,"max":40038}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":610,"sqs_NumberOfMessagesSent":600,"sqsrp-v1-esm_Invocations":610,"sqsrp-v1-esm_Errors":0}`
+<!-- generated:end run:v1-lambda-vis360-idem-on-r1 -->
+
+**解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+### v1-lambda-vis30-idem-off-r2
+
+<!-- generated:start run:v1-lambda-vis30-idem-off-r2 -->
+- 目的: 可視性タイムアウトが処理時間より短いと二重処理が起きるか、冪等化で二重記録を防げるかを確かめる
+- 条件: 条件 `vis30-idem-off` / 読み手 `lambda-esm` / キュー `sqsrp-v1-inspect`
+  - 設定値: `{"count":200,"rate":5,"timeout":60,"idle_before_sec":60,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"visibility":30}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v1-inspect","queue_visibility_sec":30,"function":"sqsrp-v1-esm","function_timeout_sec":60,"env":{"POISON_ENABLED":"true","PROCESS_DELAY_MS":"0","SPIKE_PROB":"0.03","IDEMPOTENCY":"off","REPORT_BATCH_ITEM_FAILURES":"false","SPIKE_EXTRA_SEC":"20","DELAY_BASE_SEC":"20","POISON_THRESHOLD_C":"300"},"esm":[{"state":"Enabled","batch":1,"max_concurrency":null,"report_batch_item_failures":false}]}`
+- 空き時間: 実測 62.0 秒（目標 60 秒）
+- 投入: 200 件、要求レート 5/秒、実測 5.01/秒、ロット 3、グループ 6、交互投入 false
+- 観測値: `{"sent":200,"duplicate_records":8,"keys_more_than_once":8,"missing":0}`
+  - V1: `{"sent":200,"ledgerRecords":208,"distinctKeys":200,"duplicateRecords":8,"missing":0,"keysProcessedMoreThanOnce":8,"receiveCountDistribution":{"1":200,"2":8},"durationMs":{"p50":20012,"p95":20025,"max":40031}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":538,"sqs_NumberOfMessagesSent":559,"sqsrp-v1-esm_Invocations":538,"sqsrp-v1-esm_Errors":0}`
+<!-- generated:end run:v1-lambda-vis30-idem-off-r2 -->
+
+**解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+### v1-lambda-vis30-idem-on-r2
+
+<!-- generated:start run:v1-lambda-vis30-idem-on-r2 -->
+- 目的: 可視性タイムアウトが処理時間より短いと二重処理が起きるか、冪等化で二重記録を防げるかを確かめる
+- 条件: 条件 `vis30-idem-on` / 読み手 `lambda-esm` / キュー `sqsrp-v1-inspect`
+  - 設定値: `{"count":200,"rate":5,"timeout":60,"idle_before_sec":60,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"on","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"visibility":30}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v1-inspect","queue_visibility_sec":30,"function":"sqsrp-v1-esm","function_timeout_sec":60,"env":{"POISON_ENABLED":"true","PROCESS_DELAY_MS":"0","SPIKE_PROB":"0.03","IDEMPOTENCY":"on","REPORT_BATCH_ITEM_FAILURES":"false","SPIKE_EXTRA_SEC":"20","DELAY_BASE_SEC":"20","POISON_THRESHOLD_C":"300"},"esm":[{"state":"Enabled","batch":1,"max_concurrency":null,"report_batch_item_failures":false}]}`
+- 空き時間: 実測 62.0 秒（目標 60 秒）
+- 投入: 200 件、要求レート 5/秒、実測 5.01/秒、ロット 3、グループ 6、交互投入 false
+- 観測値: `{"sent":200,"duplicate_records":0,"keys_more_than_once":0,"missing":0}`
+  - V1: `{"sent":200,"ledgerRecords":200,"distinctKeys":200,"duplicateRecords":0,"missing":0,"keysProcessedMoreThanOnce":0,"receiveCountDistribution":{"1":200},"durationMs":{"p50":20011,"p95":20024,"max":40014}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":609,"sqs_NumberOfMessagesSent":600,"sqsrp-v1-esm_Invocations":609,"sqsrp-v1-esm_Errors":0}`
+<!-- generated:end run:v1-lambda-vis30-idem-on-r2 -->
+
+**解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+### v1-lambda-vis360-idem-off-r2
+
+<!-- generated:start run:v1-lambda-vis360-idem-off-r2 -->
+- 目的: 可視性タイムアウトが処理時間より短いと二重処理が起きるか、冪等化で二重記録を防げるかを確かめる
+- 条件: 条件 `vis360-idem-off` / 読み手 `lambda-esm` / キュー `sqsrp-v1-inspect`
+  - 設定値: `{"count":200,"rate":5,"timeout":60,"idle_before_sec":60,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"visibility":360}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v1-inspect","queue_visibility_sec":360,"function":"sqsrp-v1-esm","function_timeout_sec":60,"env":{"POISON_ENABLED":"true","PROCESS_DELAY_MS":"0","SPIKE_PROB":"0.03","IDEMPOTENCY":"off","REPORT_BATCH_ITEM_FAILURES":"false","SPIKE_EXTRA_SEC":"20","DELAY_BASE_SEC":"20","POISON_THRESHOLD_C":"300"},"esm":[{"state":"Enabled","batch":1,"max_concurrency":null,"report_batch_item_failures":false}]}`
+- 空き時間: 実測 74.7 秒（目標 60 秒）
+- 投入: 200 件、要求レート 5/秒、実測 5.01/秒、ロット 3、グループ 6、交互投入 false
+- 観測値: `{"sent":200,"duplicate_records":1,"keys_more_than_once":1,"missing":0}`
+  - V1: `{"sent":200,"ledgerRecords":201,"distinctKeys":200,"duplicateRecords":1,"missing":0,"keysProcessedMoreThanOnce":1,"receiveCountDistribution":{"1":200,"2":1},"durationMs":{"p50":20013,"p95":20025,"max":40027}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":431,"sqs_NumberOfMessagesSent":473,"sqsrp-v1-esm_Invocations":431,"sqsrp-v1-esm_Errors":0}`
+<!-- generated:end run:v1-lambda-vis360-idem-off-r2 -->
+
+**解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+### v1-lambda-vis360-idem-on-r2
+
+<!-- generated:start run:v1-lambda-vis360-idem-on-r2 -->
+- 目的: 可視性タイムアウトが処理時間より短いと二重処理が起きるか、冪等化で二重記録を防げるかを確かめる
+- 条件: 条件 `vis360-idem-on` / 読み手 `lambda-esm` / キュー `sqsrp-v1-inspect`
+  - 設定値: `{"count":200,"rate":5,"timeout":60,"idle_before_sec":60,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"on","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"visibility":360}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v1-inspect","queue_visibility_sec":360,"function":"sqsrp-v1-esm","function_timeout_sec":60,"env":{"POISON_ENABLED":"true","PROCESS_DELAY_MS":"0","SPIKE_PROB":"0.03","IDEMPOTENCY":"on","REPORT_BATCH_ITEM_FAILURES":"false","SPIKE_EXTRA_SEC":"20","DELAY_BASE_SEC":"20","POISON_THRESHOLD_C":"300"},"esm":[{"state":"Enabled","batch":1,"max_concurrency":null,"report_batch_item_failures":false}]}`
+- 空き時間: 実測 69.4 秒（目標 60 秒）
+- 投入: 200 件、要求レート 5/秒、実測 5.01/秒、ロット 3、グループ 6、交互投入 false
+- 観測値: `{"sent":200,"duplicate_records":0,"keys_more_than_once":0,"missing":0}`
+  - V1: `{"sent":200,"ledgerRecords":200,"distinctKeys":200,"duplicateRecords":0,"missing":0,"keysProcessedMoreThanOnce":0,"receiveCountDistribution":{"1":200},"durationMs":{"p50":20013,"p95":20029,"max":40037}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":624,"sqs_NumberOfMessagesSent":588,"sqsrp-v1-esm_Invocations":623,"sqsrp-v1-esm_Errors":0}`
+<!-- generated:end run:v1-lambda-vis360-idem-on-r2 -->
+
+**解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+### v1-lambda-vis30-idem-off-r3
+
+<!-- generated:start run:v1-lambda-vis30-idem-off-r3 -->
+- 目的: 可視性タイムアウトが処理時間より短いと二重処理が起きるか、冪等化で二重記録を防げるかを確かめる
+- 条件: 条件 `vis30-idem-off` / 読み手 `lambda-esm` / キュー `sqsrp-v1-inspect`
+  - 設定値: `{"count":200,"rate":5,"timeout":60,"idle_before_sec":60,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"visibility":30}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v1-inspect","queue_visibility_sec":30,"function":"sqsrp-v1-esm","function_timeout_sec":60,"env":{"POISON_ENABLED":"true","PROCESS_DELAY_MS":"0","SPIKE_PROB":"0.03","IDEMPOTENCY":"off","REPORT_BATCH_ITEM_FAILURES":"false","SPIKE_EXTRA_SEC":"20","DELAY_BASE_SEC":"20","POISON_THRESHOLD_C":"300"},"esm":[{"state":"Enabled","batch":1,"max_concurrency":null,"report_batch_item_failures":false}]}`
+- 空き時間: 実測 86.5 秒（目標 60 秒）
+- 投入: 200 件、要求レート 5/秒、実測 5.01/秒、ロット 3、グループ 6、交互投入 false
+- 観測値: `{"sent":200,"duplicate_records":4,"keys_more_than_once":4,"missing":0}`
+  - V1: `{"sent":200,"ledgerRecords":204,"distinctKeys":200,"duplicateRecords":4,"missing":0,"keysProcessedMoreThanOnce":4,"receiveCountDistribution":{"1":200,"2":4},"durationMs":{"p50":20010,"p95":20023,"max":40035}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":608,"sqs_NumberOfMessagesSent":600,"sqsrp-v1-esm_Invocations":608,"sqsrp-v1-esm_Errors":0}`
+<!-- generated:end run:v1-lambda-vis30-idem-off-r3 -->
+
+**解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+### v1-lambda-vis30-idem-on-r3
+
+<!-- generated:start run:v1-lambda-vis30-idem-on-r3 -->
+- 目的: 可視性タイムアウトが処理時間より短いと二重処理が起きるか、冪等化で二重記録を防げるかを確かめる
+- 条件: 条件 `vis30-idem-on` / 読み手 `lambda-esm` / キュー `sqsrp-v1-inspect`
+  - 設定値: `{"count":200,"rate":5,"timeout":60,"idle_before_sec":60,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"on","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"visibility":30}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v1-inspect","queue_visibility_sec":30,"function":"sqsrp-v1-esm","function_timeout_sec":60,"env":{"POISON_ENABLED":"true","PROCESS_DELAY_MS":"0","SPIKE_PROB":"0.03","IDEMPOTENCY":"on","REPORT_BATCH_ITEM_FAILURES":"false","SPIKE_EXTRA_SEC":"20","DELAY_BASE_SEC":"20","POISON_THRESHOLD_C":"300"},"esm":[{"state":"Enabled","batch":1,"max_concurrency":null,"report_batch_item_failures":false}]}`
+- 空き時間: 実測 73.9 秒（目標 60 秒）
+- 投入: 200 件、要求レート 5/秒、実測 5.01/秒、ロット 3、グループ 6、交互投入 false
+- 観測値: `{"sent":200,"duplicate_records":0,"keys_more_than_once":0,"missing":0}`
+  - V1: `{"sent":200,"ledgerRecords":200,"distinctKeys":200,"duplicateRecords":0,"missing":0,"keysProcessedMoreThanOnce":0,"receiveCountDistribution":{"1":200},"durationMs":{"p50":20011,"p95":20022,"max":40020}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":604,"sqs_NumberOfMessagesSent":600,"sqsrp-v1-esm_Invocations":604,"sqsrp-v1-esm_Errors":0}`
+<!-- generated:end run:v1-lambda-vis30-idem-on-r3 -->
+
+**解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+### v1-lambda-vis360-idem-off-r3
+
+<!-- generated:start run:v1-lambda-vis360-idem-off-r3 -->
+- 目的: 可視性タイムアウトが処理時間より短いと二重処理が起きるか、冪等化で二重記録を防げるかを確かめる
+- 条件: 条件 `vis360-idem-off` / 読み手 `lambda-esm` / キュー `sqsrp-v1-inspect`
+  - 設定値: `{"count":200,"rate":5,"timeout":60,"idle_before_sec":60,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"visibility":360}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v1-inspect","queue_visibility_sec":360,"function":"sqsrp-v1-esm","function_timeout_sec":60,"env":{"POISON_ENABLED":"true","PROCESS_DELAY_MS":"0","SPIKE_PROB":"0.03","IDEMPOTENCY":"off","REPORT_BATCH_ITEM_FAILURES":"false","SPIKE_EXTRA_SEC":"20","DELAY_BASE_SEC":"20","POISON_THRESHOLD_C":"300"},"esm":[{"state":"Enabled","batch":1,"max_concurrency":null,"report_batch_item_failures":false}]}`
+- 空き時間: 実測 63.6 秒（目標 60 秒）
+- 投入: 200 件、要求レート 5/秒、実測 5.01/秒、ロット 3、グループ 6、交互投入 false
+- 観測値: `{"sent":200,"duplicate_records":0,"keys_more_than_once":0,"missing":0}`
+  - V1: `{"sent":200,"ledgerRecords":200,"distinctKeys":200,"duplicateRecords":0,"missing":0,"keysProcessedMoreThanOnce":0,"receiveCountDistribution":{"1":200},"durationMs":{"p50":20012,"p95":20023,"max":40025}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":457,"sqs_NumberOfMessagesSent":453,"sqsrp-v1-esm_Invocations":458,"sqsrp-v1-esm_Errors":0}`
+<!-- generated:end run:v1-lambda-vis360-idem-off-r3 -->
+
+**解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+### v1-lambda-vis360-idem-on-r3
+
+<!-- generated:start run:v1-lambda-vis360-idem-on-r3 -->
+- 目的: 可視性タイムアウトが処理時間より短いと二重処理が起きるか、冪等化で二重記録を防げるかを確かめる
+- 条件: 条件 `vis360-idem-on` / 読み手 `lambda-esm` / キュー `sqsrp-v1-inspect`
+  - 設定値: `{"count":200,"rate":5,"timeout":60,"idle_before_sec":60,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"on","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"visibility":360}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v1-inspect","queue_visibility_sec":360,"function":"sqsrp-v1-esm","function_timeout_sec":60,"env":{"POISON_ENABLED":"true","PROCESS_DELAY_MS":"0","SPIKE_PROB":"0.03","IDEMPOTENCY":"on","REPORT_BATCH_ITEM_FAILURES":"false","SPIKE_EXTRA_SEC":"20","DELAY_BASE_SEC":"20","POISON_THRESHOLD_C":"300"},"esm":[{"state":"Enabled","batch":1,"max_concurrency":null,"report_batch_item_failures":false}]}`
+- 空き時間: 実測 63.6 秒（目標 60 秒）
+- 投入: 200 件、要求レート 5/秒、実測 5.01/秒、ロット 3、グループ 6、交互投入 false
+- 観測値: `{"sent":200,"duplicate_records":0,"keys_more_than_once":0,"missing":0}`
+  - V1: `{"sent":200,"ledgerRecords":200,"distinctKeys":200,"duplicateRecords":0,"missing":0,"keysProcessedMoreThanOnce":0,"receiveCountDistribution":{"1":200},"durationMs":{"p50":20012,"p95":20025,"max":40028}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":368,"sqs_NumberOfMessagesSent":321,"sqsrp-v1-esm_Invocations":368,"sqsrp-v1-esm_Errors":0}`
+<!-- generated:end run:v1-lambda-vis360-idem-on-r3 -->
+
+**解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+## v1-self
+
+<!-- generated:start plan:v1-self -->
+条件ごとの集計（v1-self）
+
+| 条件 | 回数 | sent（平均 [最小, 最大]） | duplicate_records（平均 [最小, 最大]） | keys_more_than_once（平均 [最小, 最大]） | missing（平均 [最小, 最大]） | 判定 |
+|---|---|---|---|---|---|---|
+| fixed30 | 3 | 100 [100, 100] | 1 [1, 1] | 1 [1, 1] | 0 [0, 0] | 3 回以上 |
+<!-- generated:end plan:v1-self -->
+
+**まとめ・解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+### v1-self-fixed30-r1
+
+<!-- generated:start run:v1-self-fixed30-r1 -->
+- 目的: 自前ワーカーで可視性 30 秒を固定したとき、処理が 30 秒を超えたメッセージが二重処理になるかを見る（ハートビートとの比較）
+- 条件: 条件 `fixed30` / 読み手 `self-worker` / キュー `sqsrp-v1-inspect`
+  - 設定値: `{"count":100,"rate":5,"visibility":30,"idle_before_sec":60,"parallel":10,"batch":1,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"note":"可視性 30 秒固定、ハートビートなし"}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v1-inspect","queue_visibility_sec":30}`
+- 空き時間: 実測 110184.6 秒（目標 60 秒）
+- 投入: 100 件、要求レート 5/秒、実測 5.02/秒、ロット 3、グループ 6、交互投入 false
+- 観測値: `{"sent":100,"duplicate_records":1,"keys_more_than_once":1,"missing":0}`
+  - V1: `{"sent":100,"ledgerRecords":101,"distinctKeys":100,"duplicateRecords":1,"missing":0,"keysProcessedMoreThanOnce":1,"receiveCountDistribution":{"1":100,"2":1},"durationMs":{"p50":20016,"p95":20021,"max":40039}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":106,"sqs_NumberOfMessagesSent":100}`
+<!-- generated:end run:v1-self-fixed30-r1 -->
+
+**解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+### v1-self-fixed30-r2
+
+<!-- generated:start run:v1-self-fixed30-r2 -->
+- 目的: 自前ワーカーで可視性 30 秒を固定したとき、処理が 30 秒を超えたメッセージが二重処理になるかを見る（ハートビートとの比較）
+- 条件: 条件 `fixed30` / 読み手 `self-worker` / キュー `sqsrp-v1-inspect`
+  - 設定値: `{"count":100,"rate":5,"visibility":30,"idle_before_sec":60,"parallel":10,"batch":1,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"note":"可視性 30 秒固定、ハートビートなし"}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v1-inspect","queue_visibility_sec":30}`
+- 空き時間: 実測 1674.0 秒（目標 60 秒）
+- 投入: 100 件、要求レート 5/秒、実測 5.02/秒、ロット 3、グループ 6、交互投入 false
+- 観測値: `{"sent":100,"duplicate_records":1,"keys_more_than_once":1,"missing":0}`
+  - V1: `{"sent":100,"ledgerRecords":101,"distinctKeys":100,"duplicateRecords":1,"missing":0,"keysProcessedMoreThanOnce":1,"receiveCountDistribution":{"1":100,"2":1},"durationMs":{"p50":20016,"p95":20020,"max":40037}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":101,"sqs_NumberOfMessagesSent":100}`
+<!-- generated:end run:v1-self-fixed30-r2 -->
+
+**解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+### v1-self-fixed30-r3
+
+<!-- generated:start run:v1-self-fixed30-r3 -->
+- 目的: 自前ワーカーで可視性 30 秒を固定したとき、処理が 30 秒を超えたメッセージが二重処理になるかを見る（ハートビートとの比較）
+- 条件: 条件 `fixed30` / 読み手 `self-worker` / キュー `sqsrp-v1-inspect`
+  - 設定値: `{"count":100,"rate":5,"visibility":30,"idle_before_sec":60,"parallel":10,"batch":1,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"note":"可視性 30 秒固定、ハートビートなし"}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v1-inspect","queue_visibility_sec":30}`
+- 空き時間: 実測 1602.4 秒（目標 60 秒）
+- 投入: 100 件、要求レート 5/秒、実測 5.02/秒、ロット 3、グループ 6、交互投入 false
+- 観測値: `{"sent":100,"duplicate_records":1,"keys_more_than_once":1,"missing":0}`
+  - V1: `{"sent":100,"ledgerRecords":101,"distinctKeys":100,"duplicateRecords":1,"missing":0,"keysProcessedMoreThanOnce":1,"receiveCountDistribution":{"1":100,"2":1},"durationMs":{"p50":20017,"p95":20021,"max":40039}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":101,"sqs_NumberOfMessagesSent":100}`
+<!-- generated:end run:v1-self-fixed30-r3 -->
+
+**解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+## v1-self-hb
+
+<!-- generated:start plan:v1-self-hb -->
+条件ごとの集計（v1-self-hb）
+
+| 条件 | 回数 | sent（平均 [最小, 最大]） | duplicate_records（平均 [最小, 最大]） | keys_more_than_once（平均 [最小, 最大]） | missing（平均 [最小, 最大]） | 判定 |
+|---|---|---|---|---|---|---|
+| heartbeat10 | 3 | 100 [100, 100] | 0 [0, 0] | 0 [0, 0] | 0 [0, 0] | 3 回以上 |
+<!-- generated:end plan:v1-self-hb -->
+
+**まとめ・解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+### v1-self-hb-heartbeat10-r1
+
+<!-- generated:start run:v1-self-hb-heartbeat10-r1 -->
+- 目的: 自前ワーカーで処理中に可視性を延長（ハートビート）すると、処理が 30 秒を超えても二重処理を防げるかを見る
+- 条件: 条件 `heartbeat10` / 読み手 `self-worker-heartbeat` / キュー `sqsrp-v1-inspect`
+  - 設定値: `{"count":100,"rate":5,"visibility":30,"idle_before_sec":60,"parallel":10,"batch":1,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"heartbeat":10,"note":"可視性 30 秒、10 秒ごとに延長"}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v1-inspect","queue_visibility_sec":30}`
+- 空き時間: 実測 never（初回）（目標 60 秒）
+- 投入: 100 件、要求レート 5/秒、実測 5.02/秒、ロット 3、グループ 6、交互投入 false
+- 観測値: `{"sent":100,"duplicate_records":0,"keys_more_than_once":0,"missing":0}`
+  - V1: `{"sent":100,"ledgerRecords":100,"distinctKeys":100,"duplicateRecords":0,"missing":0,"keysProcessedMoreThanOnce":0,"receiveCountDistribution":{"1":100},"durationMs":{"p50":20007,"p95":20009,"max":40004}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":100,"sqs_NumberOfMessagesSent":100}`
+<!-- generated:end run:v1-self-hb-heartbeat10-r1 -->
+
+**解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+### v1-self-hb-heartbeat10-r2
+
+<!-- generated:start run:v1-self-hb-heartbeat10-r2 -->
+- 目的: 自前ワーカーで処理中に可視性を延長（ハートビート）すると、処理が 30 秒を超えても二重処理を防げるかを見る
+- 条件: 条件 `heartbeat10` / 読み手 `self-worker-heartbeat` / キュー `sqsrp-v1-inspect`
+  - 設定値: `{"count":100,"rate":5,"visibility":30,"idle_before_sec":60,"parallel":10,"batch":1,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"heartbeat":10,"note":"可視性 30 秒、10 秒ごとに延長"}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v1-inspect","queue_visibility_sec":30}`
+- 空き時間: 実測 1601.8 秒（目標 60 秒）
+- 投入: 100 件、要求レート 5/秒、実測 5.02/秒、ロット 3、グループ 6、交互投入 false
+- 観測値: `{"sent":100,"duplicate_records":0,"keys_more_than_once":0,"missing":0}`
+  - V1: `{"sent":100,"ledgerRecords":100,"distinctKeys":100,"duplicateRecords":0,"missing":0,"keysProcessedMoreThanOnce":0,"receiveCountDistribution":{"1":100},"durationMs":{"p50":20006,"p95":20009,"max":40009}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":100,"sqs_NumberOfMessagesSent":100}`
+<!-- generated:end run:v1-self-hb-heartbeat10-r2 -->
+
+**解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+### v1-self-hb-heartbeat10-r3
+
+<!-- generated:start run:v1-self-hb-heartbeat10-r3 -->
+- 目的: 自前ワーカーで処理中に可視性を延長（ハートビート）すると、処理が 30 秒を超えても二重処理を防げるかを見る
+- 条件: 条件 `heartbeat10` / 読み手 `self-worker-heartbeat` / キュー `sqsrp-v1-inspect`
+  - 設定値: `{"count":100,"rate":5,"visibility":30,"idle_before_sec":60,"parallel":10,"batch":1,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"heartbeat":10,"note":"可視性 30 秒、10 秒ごとに延長"}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v1-inspect","queue_visibility_sec":30}`
+- 空き時間: 実測 1602.1 秒（目標 60 秒）
+- 投入: 100 件、要求レート 5/秒、実測 5.02/秒、ロット 3、グループ 6、交互投入 false
+- 観測値: `{"sent":100,"duplicate_records":0,"keys_more_than_once":0,"missing":0}`
+  - V1: `{"sent":100,"ledgerRecords":100,"distinctKeys":100,"duplicateRecords":0,"missing":0,"keysProcessedMoreThanOnce":0,"receiveCountDistribution":{"1":100},"durationMs":{"p50":20007,"p95":20009,"max":40009}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":100,"sqs_NumberOfMessagesSent":100}`
+<!-- generated:end run:v1-self-hb-heartbeat10-r3 -->
+
+**解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)

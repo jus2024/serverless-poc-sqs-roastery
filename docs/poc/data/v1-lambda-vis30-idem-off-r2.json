@@ -1,0 +1,118 @@
+{
+  "run_id": "v1-lambda-vis30-idem-off-r2",
+  "scenario": "v1",
+  "queue": "sqsrp-v1-inspect",
+  "reader": "lambda-esm",
+  "sent": 200,
+  "idle_ms": 61989,
+  "rate_requested": 5,
+  "rate_actual": 5.01,
+  "note": "v1-lambda/vis30-idem-off",
+  "lots": 3,
+  "groups": 6,
+  "interleave": false,
+  "ledger_records": 208,
+  "readers_seen": [
+    "lambda-esm"
+  ],
+  "idempotency_seen": [
+    "off"
+  ],
+  "v1": {
+    "sent": 200,
+    "ledgerRecords": 208,
+    "distinctKeys": 200,
+    "duplicateRecords": 8,
+    "missing": 0,
+    "keysProcessedMoreThanOnce": 8,
+    "receiveCountDistribution": {
+      "1": 200,
+      "2": 8
+    },
+    "durationMs": {
+      "p50": 20012,
+      "p95": 20025,
+      "max": 40031
+    }
+  },
+  "metrics": {
+    "sqs_NumberOfMessagesReceived": 538,
+    "sqs_NumberOfMessagesSent": 559,
+    "sqsrp-v1-esm_Invocations": 538,
+    "sqsrp-v1-esm_Errors": 0
+  },
+  "metrics_note": "CloudWatch metrics lag 1-3 minutes; re-run if the run just finished. Function metrics include any other run in the same window.",
+  "plan": "v1-lambda",
+  "condition": "vis30-idem-off",
+  "rep": 2,
+  "purpose": "可視性タイムアウトが処理時間より短いと二重処理が起きるか、冪等化で二重記録を防げるかを確かめる",
+  "reader_kind": "lambda-esm",
+  "conditions": {
+    "count": 200,
+    "rate": 5,
+    "timeout": 60,
+    "idle_before_sec": 60,
+    "env": {
+      "DELAY_BASE_SEC": "20",
+      "SPIKE_PROB": "0.03",
+      "SPIKE_EXTRA_SEC": "20",
+      "IDEMPOTENCY": "off",
+      "PROCESS_DELAY_MS": "0",
+      "POISON_ENABLED": "true",
+      "POISON_THRESHOLD_C": "300"
+    },
+    "visibility": 30
+  },
+  "configuration": {
+    "queue": "sqsrp-v1-inspect",
+    "queue_visibility_sec": 30,
+    "function": "sqsrp-v1-esm",
+    "function_timeout_sec": 60,
+    "env": {
+      "POISON_ENABLED": "true",
+      "PROCESS_DELAY_MS": "0",
+      "SPIKE_PROB": "0.03",
+      "IDEMPOTENCY": "off",
+      "REPORT_BATCH_ITEM_FAILURES": "false",
+      "SPIKE_EXTRA_SEC": "20",
+      "DELAY_BASE_SEC": "20",
+      "POISON_THRESHOLD_C": "300"
+    },
+    "esm": [
+      {
+        "state": "Enabled",
+        "batch": 1,
+        "max_concurrency": null,
+        "report_batch_item_failures": false
+      }
+    ]
+  },
+  "idle_target_sec": 60,
+  "phases": {
+    "preflight": {
+      "start": 1796136578227,
+      "end": 1796136581257
+    },
+    "configure": {
+      "start": 1796136581257,
+      "end": 1796136598889
+    },
+    "idle": {
+      "start": 1796136598889,
+      "end": 1796136605477
+    },
+    "seed": {
+      "start": 1796136605478,
+      "end": 1796136647509
+    },
+    "drain": {
+      "start": 1796136647509,
+      "end": 1796136736041
+    }
+  },
+  "drain": {
+    "until": "empty",
+    "timeout_sec": 900,
+    "settle_sec": 10
+  }
+}
