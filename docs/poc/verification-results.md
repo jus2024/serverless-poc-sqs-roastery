@@ -604,3 +604,71 @@
 **解釈**: TODO(interpretation)
 
 **残る交絡**: TODO(confounds)
+
+## v1-pipe
+
+<!-- generated:start plan:v1-pipe -->
+条件ごとの集計（v1-pipe）
+
+| 条件 | 回数 | sent（平均 [最小, 最大]） | duplicate_records（平均 [最小, 最大]） | keys_more_than_once（平均 [最小, 最大]） | missing（平均 [最小, 最大]） | 判定 |
+|---|---|---|---|---|---|---|
+| vis30 | 3 | 200 [200, 200] | 5.67 [5, 6] | 5.67 [5, 6] | 0 [0, 0] | 3 回以上 |
+<!-- generated:end plan:v1-pipe -->
+
+**まとめ・解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+### v1-pipe-vis30-r1
+
+<!-- generated:start run:v1-pipe-vis30-r1 -->
+- 目的: EventBridge Pipes（SQS ソース）で、可視性 30 秒・処理 40 秒の spike が二重処理になるかを見る
+- 条件: 条件 `vis30` / 読み手 `pipe` / キュー `sqsrp-v1-inspect`
+  - 設定値: `{"count":200,"rate":5,"visibility":30,"timeout":60,"idle_before_sec":60,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"note":"Pipe、可視性 30 秒"}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v1-inspect","queue_visibility_sec":30,"function":"sqsrp-v1-pipe","function_timeout_sec":60,"env":{"POISON_ENABLED":"true","PROCESS_DELAY_MS":"0","SPIKE_PROB":"0.03","IDEMPOTENCY":"off","REPORT_BATCH_ITEM_FAILURES":"false","SPIKE_EXTRA_SEC":"20","DELAY_BASE_SEC":"20","POISON_THRESHOLD_C":"300"},"esm":[]}`
+- 空き時間: 実測 never（初回）（目標 60 秒）
+- 投入: 200 件、要求レート 5/秒、実測 5.01/秒、ロット 3、グループ 6、交互投入 false
+- 観測値: `{"sent":200,"duplicate_records":5,"keys_more_than_once":5,"missing":0}`
+  - V1: `{"sent":200,"ledgerRecords":205,"distinctKeys":200,"duplicateRecords":5,"missing":0,"keysProcessedMoreThanOnce":5,"receiveCountDistribution":{"1":200,"2":5},"durationMs":{"p50":20011,"p95":20024,"max":40038}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":306,"sqs_NumberOfMessagesSent":300,"sqsrp-v1-pipe_Invocations":245,"sqsrp-v1-pipe_Errors":0}`
+<!-- generated:end run:v1-pipe-vis30-r1 -->
+
+**解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+### v1-pipe-vis30-r2
+
+<!-- generated:start run:v1-pipe-vis30-r2 -->
+- 目的: EventBridge Pipes（SQS ソース）で、可視性 30 秒・処理 40 秒の spike が二重処理になるかを見る
+- 条件: 条件 `vis30` / 読み手 `pipe` / キュー `sqsrp-v1-inspect`
+  - 設定値: `{"count":200,"rate":5,"visibility":30,"timeout":60,"idle_before_sec":60,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"note":"Pipe、可視性 30 秒"}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v1-inspect","queue_visibility_sec":30,"function":"sqsrp-v1-pipe","function_timeout_sec":60,"env":{"POISON_ENABLED":"true","PROCESS_DELAY_MS":"0","SPIKE_PROB":"0.03","IDEMPOTENCY":"off","REPORT_BATCH_ITEM_FAILURES":"false","SPIKE_EXTRA_SEC":"20","DELAY_BASE_SEC":"20","POISON_THRESHOLD_C":"300"},"esm":[]}`
+- 空き時間: 実測 46070.0 秒（目標 60 秒）
+- 投入: 200 件、要求レート 5/秒、実測 5.01/秒、ロット 3、グループ 6、交互投入 false
+- 観測値: `{"sent":200,"duplicate_records":6,"keys_more_than_once":6,"missing":0}`
+  - V1: `{"sent":200,"ledgerRecords":206,"distinctKeys":200,"duplicateRecords":6,"missing":0,"keysProcessedMoreThanOnce":6,"receiveCountDistribution":{"1":200,"2":6},"durationMs":{"p50":20013,"p95":20025,"max":40035}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":412,"sqs_NumberOfMessagesSent":400,"sqsrp-v1-pipe_Invocations":412,"sqsrp-v1-pipe_Errors":0}`
+<!-- generated:end run:v1-pipe-vis30-r2 -->
+
+**解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
+
+### v1-pipe-vis30-r3
+
+<!-- generated:start run:v1-pipe-vis30-r3 -->
+- 目的: EventBridge Pipes（SQS ソース）で、可視性 30 秒・処理 40 秒の spike が二重処理になるかを見る
+- 条件: 条件 `vis30` / 読み手 `pipe` / キュー `sqsrp-v1-inspect`
+  - 設定値: `{"count":200,"rate":5,"visibility":30,"timeout":60,"idle_before_sec":60,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"note":"Pipe、可視性 30 秒"}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v1-inspect","queue_visibility_sec":30,"function":"sqsrp-v1-pipe","function_timeout_sec":60,"env":{"POISON_ENABLED":"true","PROCESS_DELAY_MS":"0","SPIKE_PROB":"0.03","IDEMPOTENCY":"off","REPORT_BATCH_ITEM_FAILURES":"false","SPIKE_EXTRA_SEC":"20","DELAY_BASE_SEC":"20","POISON_THRESHOLD_C":"300"},"esm":[]}`
+- 空き時間: 実測 62.0 秒（目標 60 秒）
+- 投入: 200 件、要求レート 5/秒、実測 5.01/秒、ロット 3、グループ 6、交互投入 false
+- 観測値: `{"sent":200,"duplicate_records":6,"keys_more_than_once":6,"missing":0}`
+  - V1: `{"sent":200,"ledgerRecords":206,"distinctKeys":200,"duplicateRecords":6,"missing":0,"keysProcessedMoreThanOnce":6,"receiveCountDistribution":{"1":200,"2":6},"durationMs":{"p50":20012,"p95":20022,"max":40037}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":206,"sqs_NumberOfMessagesSent":200,"sqsrp-v1-pipe_Invocations":206,"sqsrp-v1-pipe_Errors":0}`
+<!-- generated:end run:v1-pipe-vis30-r3 -->
+
+**解釈**: TODO(interpretation)
+
+**残る交絡**: TODO(confounds)
