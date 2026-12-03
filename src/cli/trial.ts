@@ -30,6 +30,8 @@ export interface TrialState {
   times: Partial<Record<Phase, { start: number; end: number }>>;
   configuration?: Record<string, unknown>;
   idle_target_sec?: number;
+  /** self workers only: "after-seed" (default, the queue is full when they start) or "before-seed" (LIVE_WORKERS=1) */
+  workers_started?: string;
 }
 
 const statePath = (runId: string) => `${DATA_DIR}/${runId}.state.json`;
@@ -145,15 +147,31 @@ function seedArgs(plan: Plan, cond: string, runId: string): string[] {
   return a;
 }
 
+type Workers = { procs: ReturnType<typeof spawn>[]; exits: Promise<number>[] };
+/** Self workers started before seeding (LIVE_WORKERS=1), picked up by drain. */
+let liveWorkers: Workers | undefined;
+
+function startSelfWorkers(plan: Plan, cond: string): Workers {
+  const t = resolveTrial(plan, cond);
+  const n = t.parallel ?? 1;
+  const args = ["tsx", "src/cli/worker.ts", "--queue", plan.queue, "--visibility", String(t.worker_visibility ?? t.visibility ?? defaultVisibility(plan.queue)),
+    "--heartbeat", String(plan.reader === "self-worker-heartbeat" ? (t.heartbeat ?? 10) : 0), "--batch", String(t.batch ?? 1), "--idempotency", t.env.IDEMPOTENCY ?? "off",
+    // live workers share a slow input, so one worker can go a while without a message: give them a longer idle exit
+    "--idle-exit", liveMode(plan) ? "60" : "20", "--wait-time", "5"];
+  const procs = Array.from({ length: n }, () => spawn("npx", args, { stdio: "inherit", env: { ...process.env, ...t.env } }));
+  const exits = procs.map((p) => new Promise<number>((res) => p.on("exit", (c) => res(c ?? 1))));
+  return { procs, exits };
+}
+
+/** LIVE_WORKERS=1: self workers run while the seeder sends (default: they start after seeding, on a full queue). */
+const liveMode = (plan: Plan) => plan.reader.startsWith("self") && process.env.LIVE_WORKERS === "1";
+
 async function drain(plan: Plan, cond: string) {
   const t = resolveTrial(plan, cond);
   const deadline = Date.now() + plan.drain.timeout_sec * 1000;
   if (plan.reader.startsWith("self")) {
-    const n = t.parallel ?? 1;
-    const args = ["tsx", "src/cli/worker.ts", "--queue", plan.queue, "--visibility", String(t.worker_visibility ?? t.visibility ?? defaultVisibility(plan.queue)),
-      "--heartbeat", String(plan.reader === "self-worker-heartbeat" ? (t.heartbeat ?? 10) : 0), "--batch", String(t.batch ?? 1), "--idempotency", t.env.IDEMPOTENCY ?? "off", "--idle-exit", "20", "--wait-time", "5"];
-    const procs = Array.from({ length: n }, () => spawn("npx", args, { stdio: "inherit", env: { ...process.env, ...t.env } }));
-    const exits = procs.map((p) => new Promise<number>((res) => p.on("exit", (c) => res(c ?? 1))));
+    const { procs, exits } = liveWorkers ?? startSelfWorkers(plan, cond);
+    liveWorkers = undefined;
     const timeout = sleep(Math.max(0, deadline - Date.now())).then(() => "timeout" as const);
     const r = await Promise.race([Promise.all(exits), timeout]);
     if (r === "timeout") {
@@ -183,7 +201,7 @@ function extras(plan: Plan, cond: string, rep: number, st: TrialState) {
   return {
     plan: plan.plan, condition: cond, rep, purpose: plan.purpose, reader_kind: plan.reader,
     conditions: resolveTrial(plan, cond), configuration: st.configuration, idle_target_sec: st.idle_target_sec,
-    phases: st.times, drain: plan.drain,
+    phases: st.times, drain: plan.drain, ...(st.workers_started ? { workers_started: st.workers_started } : {}),
   };
 }
 
@@ -193,7 +211,7 @@ export function mergeExtras(runId: string, ex: Record<string, unknown>) {
   writeFileSync(p, JSON.stringify({ ...cur, ...ex }, null, 2) + "\n");
 }
 
-const EXTRA_KEYS = ["plan", "condition", "rep", "purpose", "reader_kind", "conditions", "configuration", "idle_target_sec", "phases", "drain"];
+const EXTRA_KEYS = ["plan", "condition", "rep", "purpose", "reader_kind", "conditions", "configuration", "idle_target_sec", "phases", "drain", "workers_started"];
 
 /** Re-run analyze (with CloudWatch metrics) for a saved run and keep the trial extras. */
 export function refreshMetrics(runId: string) {
@@ -251,7 +269,14 @@ export async function runTrial(plan: Plan, cond: string, rep: number, runId: str
         case "preflight": await preflight(plan, runId); break;
         case "configure": await configure(plan, cond, st); break;
         case "idle": await idle(plan, cond, st); break;
-        case "seed": run("npx", seedArgs(plan, cond, runId)); break;
+        case "seed":
+          st.workers_started = plan.reader.startsWith("self") ? (liveMode(plan) ? "before-seed" : "after-seed") : undefined;
+          if (liveMode(plan)) {
+            liveWorkers = startSelfWorkers(plan, cond);
+            await sleep(3000); // let the workers reach their first ReceiveMessage
+          }
+          run("npx", seedArgs(plan, cond, runId));
+          break;
         case "drain": await drain(plan, cond); break;
         case "collect": await collect(plan, cond, rep, st, o.metricsWait ?? 0); break;
         case "teardown": await teardown(plan); break;
@@ -316,7 +341,8 @@ phases: ${PHASES.join(" -> ")}`);
 }
 
 if (process.argv[1]?.endsWith("trial.ts")) {
-  main().catch((e) => {
+  // exit explicitly: the drain timeout timer would otherwise keep the process alive until it fires
+  main().then(() => process.exit(0), (e) => {
     console.error(`error: ${describeError(e)}`);
     process.exit(1);
   });

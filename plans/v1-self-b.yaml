@@ -1,0 +1,20 @@
+# Additional run B (workers started after seeding, so the queue was full: they did NOT keep up; see v1-self*-c) (10 workers x ~0.43 msg/s capacity vs 0.3 msg/s in),
+# with more spikes (SPIKE_PROB 0.15) so fixed 30 s and heartbeat can be compared. Paired with the other v1-self*-b plan.
+plan: v1-self-b
+purpose: spike を増やして（確率 0.15）、ワーカーが投入後に起動する（開始時に 100 件滞留）状態で、自前ワーカーの可視性 30 秒固定が二重処理を起こすかを見る
+scenario: v1
+reader: self-worker
+queue: sqsrp-v1-inspect
+common:
+  count: 100
+  rate: 0.3
+  visibility: 30
+  idle_before_sec: 60
+  parallel: 10
+  batch: 1
+  env: { DELAY_BASE_SEC: "20", SPIKE_EXTRA_SEC: "20", SPIKE_PROB: "0.15", IDEMPOTENCY: "off" }
+conditions:
+  fixed30: { note: 可視性 30 秒固定、ハートビートなし }
+repeat: 3
+drain: { until: empty, timeout_sec: 900, settle_sec: 10 }
+limits: { max_total_messages: 300, max_total_minutes: 600 }

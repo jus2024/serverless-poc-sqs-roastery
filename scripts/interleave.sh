@@ -18,7 +18,18 @@ one() {
   local plan="$1" run="$2"
   echo "=== $(date -u +%FT%TZ) $plan $run (quiet ${QUIET_SEC}s first)"
   sleep "$QUIET_SEC"
-  if ! npx tsx src/cli/trial.ts --plan "$plan" --run "$run" --metrics-wait 150; then
+  # VIS_SETTLE_SEC > 0: SetQueueAttributes (visibility) takes up to ~60 s to apply, so wait between configure and seed
+  if [ "${VIS_SETTLE_SEC:-0}" -gt 0 ]; then
+    for ph in preflight configure; do
+      npx tsx src/cli/trial.ts --plan "$plan" --run "$run" --only "$ph" || { echo "STOPPED at $plan $run ($ph)"; exit 3; }
+    done
+    echo "visibility settle: waiting ${VIS_SETTLE_SEC}s after configure"
+    sleep "$VIS_SETTLE_SEC"
+    from=(--from idle)
+  else
+    from=()
+  fi
+  if ! npx tsx src/cli/trial.ts --plan "$plan" --run "$run" "${from[@]}" --metrics-wait 150; then
     echo "STOPPED at $plan $run"
     exit 3
   fi

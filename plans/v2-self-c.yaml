@@ -1,0 +1,14 @@
+# Run with LIVE_WORKERS=1: the self workers start before seeding and run while messages arrive (no pre-filled queue).
+# Same settings as v2-self-b.yaml, which ran with the workers starting after seeding (queue full at start).
+# Additional run C: one self worker with input below its capacity (1 msg/s vs ~1.7 msg/s), so no backlog builds up.
+plan: v2-self-c
+purpose: （ワーカーを投入前に起動）滞留がない状態（投入 1 件/秒 < 処理約 1.7 件/秒）でも、標準キュー自体が順序を崩すかを自前ワーカー 1 本で見る
+scenario: v2
+reader: self-worker
+queue: sqsrp-v2-roast-std
+common: { lots: 5, groups: 6, rate: 1, interleave: true, idle_before_sec: 30, parallel: 1, batch: 1, worker_visibility: 60 }
+conditions:
+  self1-rate1: { note: 自前ワーカー 1 本、投入 1 件/秒 }
+repeat: 3
+drain: { until: empty, timeout_sec: 900, settle_sec: 10 }
+limits: { max_total_messages: 1260, max_total_minutes: 600 }

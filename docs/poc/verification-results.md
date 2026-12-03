@@ -249,7 +249,7 @@
 | vis360-idem-on | 3 | 200 [200, 200] | 0 [0, 0] | 0 [0, 0] | 0 [0, 0] | 3 回以上 |
 <!-- generated:end plan:v1-lambda -->
 
-**まとめ・解釈**: 可視性 30 秒・冪等なしでは、処理が 40 秒になった spike が 3 回とも全件二重記録になった（spike 5 / 8 / 4 件 → 二重 5 / 8 / 4 件）。冪等あり（台帳への条件付き書き込み）では、可視性 30 秒でも 360 秒でも二重記録は 0 だった（spike は 6 / 2 / 4 件と 11 / 9 / 7 件）。可視性 360 秒・冪等なしでは 3 回中 2 回が 0、1 回だけ 1 件の二重が出た。この 1 件は spike のキーだが、処理 40 秒は可視性 360 秒より短いので、可視性切れでは説明できない。原因は特定していない（標準キューの少なくとも 1 回配信と考えられるが、未確認）。各条件 3 回の比較で言えるのは次の 2 点。可視性が処理時間より短いと、遅い処理はそのまま二重処理になる。冪等化すれば二重記録は防げる。Errors は 12 試行すべて 0。
+**まとめ・解釈**: 可視性 30 秒・冪等なしでは、処理が 40 秒になった spike が 3 回とも全件二重記録になった（spike 5 / 8 / 4 件 → 二重 5 / 8 / 4 件）。冪等あり（台帳への条件付き書き込み）では、可視性 30 秒でも 360 秒でも二重記録は 0 だった（spike は 6 / 2 / 4 件と 11 / 9 / 7 件）。可視性 360 秒・冪等なしでは 3 回中 2 回が 0、1 回だけ 1 件の二重が出た。この 1 件（LOT#2026-12-01-006）は、2 回目の受信が 1 回目の処理開始から 29.7 秒後で、可視性が 30 秒のまま受信されていた。直前の試行が可視性 30 秒で、SetQueueAttributes の変更が反映される前（最大 60 秒ほどかかる）に送った最初のほうのメッセージだった。手順による交絡で、可視性 360 秒の性質ではない（追加検証 v1-lambda-b で、可視性の変更後に 90 秒待ってから流して確かめる）。各条件 3 回の比較で言えるのは次の 2 点。可視性が処理時間より短いと、遅い処理はそのまま二重処理になる。冪等化すれば二重記録は防げる。Errors は 12 試行すべて 0。
 
 **残る交絡**: spike は確率 0.03 の乱数で、件数が試行ごとに 2〜11 件とばらつく。冪等ありでは 2 回目の処理が台帳に書かれないので、二重処理自体が起きたかは台帳では見えない（防げたと言えるのは二重「記録」まで）。最初の試行（vis30-idem-off-r1）は約 8 時間ぶりの実行で、コールドスタートが入っている。CloudWatch の NumberOfMessagesReceived・Invocations は 1 分〜5 分の集計窓に前後の試行が混ざる（たとえば 200 件の試行で Sent が 600 になる）。試行単位の件数は台帳（ledger）で見る。実行環境は EC2（r6a.large、ap-northeast-1a）で、AWS リソースは us-west-2。シーダと自前ワーカーの API 呼び出しにはリージョン間の往復遅延が乗る
 
@@ -375,7 +375,7 @@
   - CloudWatch: `{"sqs_NumberOfMessagesReceived":431,"sqs_NumberOfMessagesSent":473,"sqsrp-v1-esm_Invocations":431,"sqsrp-v1-esm_Errors":0}`
 <!-- generated:end run:v1-lambda-vis360-idem-off-r2 -->
 
-**解釈**: spike（処理 30 秒超）9 件、二重記録 1 件、欠落 0 件。計画全体の解釈は上の「まとめ・解釈」を参照。
+**解釈**: spike（処理 30 秒超）9 件、二重記録 1 件、欠落 0 件。二重の 1 件は、可視性の変更（30 → 360 秒）が反映される前に受信されたメッセージで、2 回目の受信は 1 回目の開始から 29.7 秒後だった。計画全体の解釈は上の「まとめ・解釈」を参照。
 
 **残る交絡**: 空き時間は実測 75 秒。実行環境は EC2（r6a.large、ap-northeast-1a）で、AWS リソースは us-west-2。シーダと自前ワーカーの API 呼び出しにはリージョン間の往復遅延が乗る。
 
@@ -479,9 +479,9 @@
 | fixed30 | 4 | 100 [100, 100] | 0.75 [0, 1] | 0.75 [0, 1] | 0 [0, 0] | 3 回以上 |
 <!-- generated:end plan:v1-self -->
 
-**まとめ・解釈**: 可視性 30 秒固定（ハートビートなし）の自前ワーカー 10 本では、有効な 3 回（r2・r3・r4）で spike 3 / 5 / 2 件に対して二重は 1 / 1 / 0 件だった。spike の一部しか二重にならず、全件が二重になった Lambda・Pipe とは違う。仮説として、ワーカー 10 本 × 処理 20 秒 ＝ 約 0.5 件/秒で投入 5 件/秒に追いつかず、キューに滞留している。可視性が切れたメッセージが再受信される前に元のワーカーが 40 秒で処理を終えると、古い受信ハンドルでも削除が成功し、二重にならない。この仮説は再受信までの時間を測っていないので未検証。r1 は除外。
+**まとめ・解釈**: 可視性 30 秒固定（ハートビートなし）の自前ワーカー 10 本では、有効な 3 回（r2・r3・r4）で spike 3 / 5 / 2 件に対して二重は 1 / 1 / 0 件だった。spike の一部しか二重にならず、全件が二重になった Lambda・Pipe とは違う。仮説として、ワーカー 10 本 × 処理 20 秒 ＝ 約 0.5 件/秒で投入 5 件/秒に追いつかず、キューに滞留している。可視性が切れたメッセージが再受信される前に元のワーカーが 40 秒で処理を終えると、古い受信ハンドルでも削除が成功し、二重にならない。この仮説は追加検証で確かめた。ワーカーを投入前に起動して滞留をなくすと（v1-self-c）、spike は 3 回とも全件二重になった。なお、この計画のワーカーは投入が終わってから起動しており（ハーネスの既定の動き）、開始時に全件がたまっていた。r1 は除外。
 
-**残る交絡**: 処理能力が投入に追いつかない状態での結果で、追いつく条件（ワーカーを増やす、投入を遅くする）では二重の割合が変わりうる。実行環境は EC2（r6a.large、ap-northeast-1a）で、AWS リソースは us-west-2。シーダと自前ワーカーの API 呼び出しにはリージョン間の往復遅延が乗る。試行の間に 90 秒の静止時間を置き、試行後に台帳の読み手が計画の読み手だけかを確かめた（V1 Lambda・V1 Pipe・V2 の最初の 4 試行より後）
+**残る交絡**: ワーカーは投入が終わってから起動しており、開始時に全件がたまっていた。滞留がない条件の結果は v1-self-c。実行環境は EC2（r6a.large、ap-northeast-1a）で、AWS リソースは us-west-2。シーダと自前ワーカーの API 呼び出しにはリージョン間の往復遅延が乗る。試行の間に 90 秒の静止時間を置き、試行後に台帳の読み手が計画の読み手だけかを確かめた（V1 Lambda・V1 Pipe・V2 の最初の 4 試行より後）
 
 ### v1-self-fixed30-r1
 
@@ -547,7 +547,7 @@
 | heartbeat10 | 3 | 100 [100, 100] | 0 [0, 0] | 0 [0, 0] | 0 [0, 0] | 3 回以上 |
 <!-- generated:end plan:v1-self-hb -->
 
-**まとめ・解釈**: 可視性 30 秒を 10 秒ごとに延長するハートビートでは、3 回とも二重は 0 だった。ただし spike は各回 1 件、計 3 件しか出ていない。v1-self（固定 30 秒）の二重も 10 件中 2 件と少ないので、ハートビートの効果は差として言い切れない（傾向）。
+**まとめ・解釈**: 可視性 30 秒を 10 秒ごとに延長するハートビートでは、3 回とも二重は 0 だった。ただし spike は各回 1 件、計 3 件しか出ていない。v1-self（固定 30 秒）の二重も 10 件中 2 件と少ないので、ハートビートの効果は差として言い切れない（傾向）。spike を増やした追加検証では、滞留ありの条件（v1-self-b と v1-self-hb-b）でも滞留なしの条件（v1-self-c と v1-self-hb-c）でも、ハートビートありの二重は 0、固定 30 秒は二重ありで、効果を条件をそろえた比較で確かめた。
 
 **残る交絡**: spike の件数が少なく、v1-self と spike 数がそろっていない。実行環境は EC2（r6a.large、ap-northeast-1a）で、AWS リソースは us-west-2。シーダと自前ワーカーの API 呼び出しにはリージョン間の往復遅延が乗る。試行の間に 90 秒の静止時間を置き、試行後に台帳の読み手が計画の読み手だけかを確かめた（V1 Lambda・V1 Pipe・V2 の最初の 4 試行より後）
 
@@ -701,7 +701,7 @@
 | self1 | 5 | 239.4 [213, 272] | 30 [30, 30] | 239.2 [213, 272] | 66.4 [57, 78] | 1.4 [1, 2] | 2 [1, 4] | 1.76 [1.7, 1.92] | 3 回以上 |
 <!-- generated:end plan:v2-self -->
 
-**まとめ・解釈**: 有効な 3 回（r1・r4・r5）すべてで、標準キューから 1 本・1 件ずつ受信しても焙煎機ごとの順序はロット 30/30 が崩れた（遅れて届いた件数 272 / 260 / 217）。並列処理がなくても、標準キュー自体が順序を保証しないことは条件をそろえて確認できた。r2・r3 は除外。
+**まとめ・解釈**: 有効な 3 回（r1・r4・r5）すべてで、標準キューから 1 本・1 件ずつ受信しても焙煎機ごとの順序はロット 30/30 が崩れた（遅れて届いた件数 272 / 260 / 217）。並列処理がなくても、キューに 420 件たまった状態から受信すると、標準キューは順序を崩した。ワーカーは投入が終わってから起動しており（ハーネスの既定の動き）、開始時に全件がたまっていた。滞留なしで処理した追加検証（v2-self-c、投入 1 件/秒、ワーカーを投入前に起動）では、3 回とも崩れは 0 だった。r2・r3 は除外。
 
 **残る交絡**: 自前ワーカーの処理は約 1.7 件/秒で、投入 25 件/秒に追いつかずキューに数百件たまる。崩れの大きさには、この滞留の深さが効いている可能性がある。実行環境は EC2（r6a.large、ap-northeast-1a）で、AWS リソースは us-west-2。シーダと自前ワーカーの API 呼び出しにはリージョン間の往復遅延が乗る。試行の間に 90 秒の静止時間を置き、試行後に台帳の読み手が計画の読み手だけかを確かめた（V1 Lambda・V1 Pipe・V2 の最初の 4 試行より後）
 
@@ -815,7 +815,7 @@
 | parallel5 | 3 | 142.33 [139, 148] | 28.67 [28, 30] | 141.67 [139, 147] | 81 [75, 86] | 4 [4, 4] | 5 [5, 5] | 25.82 [25.72, 25.9] | 3 回以上 |
 <!-- generated:end plan:v2-lambda -->
 
-**まとめ・解釈**: Lambda 並列（MaximumConcurrency 5、バッチ 10）では、3 回ともロット 28 / 30 / 28 が順序崩れ、遅れて届いた件数は 139 / 148 / 140 だった。同時処理のピークは 5 本、スループットは約 25.8 件/秒で投入に追いついている。崩れることは自前ワーカー 1 本と同じだが、件数は自前ワーカー（217〜272）より少ない。この差は並列化の効果ではなく、滞留の深さの違い（自前ワーカーは数百件、Lambda はほぼ 0）と分けられない。
+**まとめ・解釈**: Lambda 並列（MaximumConcurrency 5、バッチ 10）では、3 回ともロット 28 / 30 / 28 が順序崩れ、遅れて届いた件数は 139 / 148 / 140 だった。同時処理のピークは 5 本、スループットは約 25.8 件/秒で投入に追いついている。崩れることは自前ワーカー 1 本と同じだが、件数は自前ワーカー（217〜272）より少ない。この差は並列化の効果ではなく、滞留の深さの違い（自前ワーカーは数百件、Lambda はほぼ 0）と分けられない。投入を 5 件/秒に下げた追加検証（v2-lambda-b）では、3 回とも崩れは 0 だった。
 
 **残る交絡**: 自前ワーカーとは滞留の深さとスループットが違い、崩れの件数の大小は比べられない。予備実験（cal-v2-calibrate2、1 回）ではレート 5 で崩れ 0 だったので、Lambda の崩れはレートや同時処理数でも変わる。CloudWatch の NumberOfMessagesReceived・Invocations は 1 分〜5 分の集計窓に前後の試行が混ざる（たとえば 200 件の試行で Sent が 600 になる）。試行単位の件数は台帳（ledger）で見る。実行環境は EC2（r6a.large、ap-northeast-1a）で、AWS リソースは us-west-2。シーダと自前ワーカーの API 呼び出しにはリージョン間の往復遅延が乗る
 
@@ -1808,3 +1808,577 @@
 **解釈**: 順序崩れのロット 30/30、遅れて届いた件数 248、同時処理のピーク 1、スループット 1.7 件/秒。計画全体の解釈は上の「まとめ・解釈」を参照（予備実験、1 回）。
 
 **残る交絡**: この読み手の初回（空き時間は never）。実行環境は EC2（r6a.large、ap-northeast-1a）で、AWS リソースは us-west-2。シーダと自前ワーカーの API 呼び出しにはリージョン間の往復遅延が乗る。
+
+## v1-lambda-b
+
+<!-- generated:start plan:v1-lambda-b -->
+条件ごとの集計（v1-lambda-b）
+
+| 条件 | 回数 | sent（平均 [最小, 最大]） | duplicate_records（平均 [最小, 最大]） | keys_more_than_once（平均 [最小, 最大]） | missing（平均 [最小, 最大]） | 判定 |
+|---|---|---|---|---|---|---|
+| vis30-idem-off | 3 | 200 [200, 200] | 5.33 [3, 9] | 5.33 [3, 9] | 0 [0, 0] | 3 回以上 |
+| vis360-idem-off | 3 | 200 [200, 200] | 0 [0, 0] | 0 [0, 0] | 0 [0, 0] | 3 回以上 |
+<!-- generated:end plan:v1-lambda-b -->
+
+**まとめ・解釈**: 追加検証 A。可視性の変更のあと 90 秒待ってから投入した（SetQueueAttributes の反映待ち）。可視性 30 秒では 3 回とも spike が全件二重記録になった（spike 3 / 9 / 4 件 → 二重 3 / 9 / 4 件）。可視性 360 秒では 3 回とも二重は 0（spike 4 / 2 / 8 件）。v1-lambda の可視性 360 秒で 1 件出た二重は、可視性の変更が反映される前の受信が原因で、反映を待てば出ないことを確かめた。可視性 30 秒と 360 秒を交互に流し、毎回可視性を変えている。Errors は 0。
+
+**残る交絡**: 可視性の反映を「待った」ことは確かめたが、反映した時刻そのものは測っていない（GetQueueAttributes は変更直後から新しい値を返す）。CloudWatch の NumberOfMessagesReceived・Invocations は 1 分〜5 分の集計窓に前後の試行が混ざる（たとえば 200 件の試行で Sent が 600 になる）。試行単位の件数は台帳（ledger）で見る。実行環境は EC2（r6a.large、ap-northeast-1a）で、AWS リソースは us-west-2。シーダと自前ワーカーの API 呼び出しにはリージョン間の往復遅延が乗る
+
+### v1-lambda-b-vis30-idem-off-r1
+
+<!-- generated:start run:v1-lambda-b-vis30-idem-off-r1 -->
+- 目的: 可視性の変更が反映されるのを待ってから流し、可視性 360 秒で二重処理が 0 になるかを確かめる（可視性 30 秒と交互）
+- 条件: 条件 `vis30-idem-off` / 読み手 `lambda-esm` / キュー `sqsrp-v1-inspect`
+  - 設定値: `{"count":200,"rate":5,"timeout":60,"idle_before_sec":60,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"visibility":30}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v1-inspect","queue_visibility_sec":30,"function":"sqsrp-v1-esm","function_timeout_sec":60,"env":{"POISON_ENABLED":"true","PROCESS_DELAY_MS":"0","SPIKE_PROB":"0.03","IDEMPOTENCY":"off","REPORT_BATCH_ITEM_FAILURES":"false","SPIKE_EXTRA_SEC":"20","DELAY_BASE_SEC":"20","POISON_THRESHOLD_C":"300"},"esm":[{"state":"Enabled","batch":1,"max_concurrency":null,"report_batch_item_failures":false}]}`
+- 空き時間: 実測 149652.5 秒（目標 60 秒）
+- 投入: 200 件、要求レート 5/秒、実測 5.01/秒、ロット 3、グループ 6、交互投入 false
+- 観測値: `{"sent":200,"duplicate_records":3,"keys_more_than_once":3,"missing":0}`
+  - V1: `{"sent":200,"ledgerRecords":203,"distinctKeys":200,"duplicateRecords":3,"missing":0,"keysProcessedMoreThanOnce":3,"receiveCountDistribution":{"1":200,"2":3},"durationMs":{"p50":20012,"p95":20021,"max":40019}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":203,"sqs_NumberOfMessagesSent":200,"sqsrp-v1-esm_Invocations":203,"sqsrp-v1-esm_Errors":0}`
+<!-- generated:end run:v1-lambda-b-vis30-idem-off-r1 -->
+
+**解釈**: spike（処理 30 秒超）3 件、二重記録 3 件、欠落 0 件。計画全体の解釈は上の「まとめ・解釈」を参照。
+
+**残る交絡**: 空き時間は実測 149653 秒。実行環境は EC2（r6a.large、ap-northeast-1a）で、AWS リソースは us-west-2。シーダと自前ワーカーの API 呼び出しにはリージョン間の往復遅延が乗る。
+
+### v1-lambda-b-vis360-idem-off-r1
+
+<!-- generated:start run:v1-lambda-b-vis360-idem-off-r1 -->
+- 目的: 可視性の変更が反映されるのを待ってから流し、可視性 360 秒で二重処理が 0 になるかを確かめる（可視性 30 秒と交互）
+- 条件: 条件 `vis360-idem-off` / 読み手 `lambda-esm` / キュー `sqsrp-v1-inspect`
+  - 設定値: `{"count":200,"rate":5,"timeout":60,"idle_before_sec":60,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"visibility":360}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v1-inspect","queue_visibility_sec":360,"function":"sqsrp-v1-esm","function_timeout_sec":60,"env":{"POISON_ENABLED":"true","PROCESS_DELAY_MS":"0","SPIKE_PROB":"0.03","IDEMPOTENCY":"off","REPORT_BATCH_ITEM_FAILURES":"false","SPIKE_EXTRA_SEC":"20","DELAY_BASE_SEC":"20","POISON_THRESHOLD_C":"300"},"esm":[{"state":"Enabled","batch":1,"max_concurrency":null,"report_batch_item_failures":false}]}`
+- 空き時間: 実測 409.7 秒（目標 60 秒）
+- 投入: 200 件、要求レート 5/秒、実測 5.01/秒、ロット 3、グループ 6、交互投入 false
+- 観測値: `{"sent":200,"duplicate_records":0,"keys_more_than_once":0,"missing":0}`
+  - V1: `{"sent":200,"ledgerRecords":200,"distinctKeys":200,"duplicateRecords":0,"missing":0,"keysProcessedMoreThanOnce":0,"receiveCountDistribution":{"1":200},"durationMs":{"p50":20011,"p95":20022,"max":40021}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":200,"sqs_NumberOfMessagesSent":200,"sqsrp-v1-esm_Invocations":200,"sqsrp-v1-esm_Errors":0}`
+<!-- generated:end run:v1-lambda-b-vis360-idem-off-r1 -->
+
+**解釈**: spike（処理 30 秒超）4 件、二重記録 0 件、欠落 0 件。計画全体の解釈は上の「まとめ・解釈」を参照。
+
+**残る交絡**: 空き時間は実測 410 秒。実行環境は EC2（r6a.large、ap-northeast-1a）で、AWS リソースは us-west-2。シーダと自前ワーカーの API 呼び出しにはリージョン間の往復遅延が乗る。
+
+### v1-lambda-b-vis30-idem-off-r2
+
+<!-- generated:start run:v1-lambda-b-vis30-idem-off-r2 -->
+- 目的: 可視性の変更が反映されるのを待ってから流し、可視性 360 秒で二重処理が 0 になるかを確かめる（可視性 30 秒と交互）
+- 条件: 条件 `vis30-idem-off` / 読み手 `lambda-esm` / キュー `sqsrp-v1-inspect`
+  - 設定値: `{"count":200,"rate":5,"timeout":60,"idle_before_sec":60,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"visibility":30}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v1-inspect","queue_visibility_sec":30,"function":"sqsrp-v1-esm","function_timeout_sec":60,"env":{"POISON_ENABLED":"true","PROCESS_DELAY_MS":"0","SPIKE_PROB":"0.03","IDEMPOTENCY":"off","REPORT_BATCH_ITEM_FAILURES":"false","SPIKE_EXTRA_SEC":"20","DELAY_BASE_SEC":"20","POISON_THRESHOLD_C":"300"},"esm":[{"state":"Enabled","batch":1,"max_concurrency":null,"report_batch_item_failures":false}]}`
+- 空き時間: 実測 414.4 秒（目標 60 秒）
+- 投入: 200 件、要求レート 5/秒、実測 5.01/秒、ロット 3、グループ 6、交互投入 false
+- 観測値: `{"sent":200,"duplicate_records":9,"keys_more_than_once":9,"missing":0}`
+  - V1: `{"sent":200,"ledgerRecords":209,"distinctKeys":200,"duplicateRecords":9,"missing":0,"keysProcessedMoreThanOnce":9,"receiveCountDistribution":{"1":200,"2":9},"durationMs":{"p50":20010,"p95":20031,"max":40033}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":209,"sqs_NumberOfMessagesSent":200,"sqsrp-v1-esm_Invocations":209,"sqsrp-v1-esm_Errors":0}`
+<!-- generated:end run:v1-lambda-b-vis30-idem-off-r2 -->
+
+**解釈**: spike（処理 30 秒超）9 件、二重記録 9 件、欠落 0 件。計画全体の解釈は上の「まとめ・解釈」を参照。
+
+**残る交絡**: 空き時間は実測 414 秒。実行環境は EC2（r6a.large、ap-northeast-1a）で、AWS リソースは us-west-2。シーダと自前ワーカーの API 呼び出しにはリージョン間の往復遅延が乗る。
+
+### v1-lambda-b-vis360-idem-off-r2
+
+<!-- generated:start run:v1-lambda-b-vis360-idem-off-r2 -->
+- 目的: 可視性の変更が反映されるのを待ってから流し、可視性 360 秒で二重処理が 0 になるかを確かめる（可視性 30 秒と交互）
+- 条件: 条件 `vis360-idem-off` / 読み手 `lambda-esm` / キュー `sqsrp-v1-inspect`
+  - 設定値: `{"count":200,"rate":5,"timeout":60,"idle_before_sec":60,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"visibility":360}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v1-inspect","queue_visibility_sec":360,"function":"sqsrp-v1-esm","function_timeout_sec":60,"env":{"POISON_ENABLED":"true","PROCESS_DELAY_MS":"0","SPIKE_PROB":"0.03","IDEMPOTENCY":"off","REPORT_BATCH_ITEM_FAILURES":"false","SPIKE_EXTRA_SEC":"20","DELAY_BASE_SEC":"20","POISON_THRESHOLD_C":"300"},"esm":[{"state":"Enabled","batch":1,"max_concurrency":null,"report_batch_item_failures":false}]}`
+- 空き時間: 実測 420.9 秒（目標 60 秒）
+- 投入: 200 件、要求レート 5/秒、実測 5.01/秒、ロット 3、グループ 6、交互投入 false
+- 観測値: `{"sent":200,"duplicate_records":0,"keys_more_than_once":0,"missing":0}`
+  - V1: `{"sent":200,"ledgerRecords":200,"distinctKeys":200,"duplicateRecords":0,"missing":0,"keysProcessedMoreThanOnce":0,"receiveCountDistribution":{"1":200},"durationMs":{"p50":20014,"p95":20023,"max":40019}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":200,"sqs_NumberOfMessagesSent":200,"sqsrp-v1-esm_Invocations":200,"sqsrp-v1-esm_Errors":0}`
+<!-- generated:end run:v1-lambda-b-vis360-idem-off-r2 -->
+
+**解釈**: spike（処理 30 秒超）2 件、二重記録 0 件、欠落 0 件。計画全体の解釈は上の「まとめ・解釈」を参照。
+
+**残る交絡**: 空き時間は実測 421 秒。実行環境は EC2（r6a.large、ap-northeast-1a）で、AWS リソースは us-west-2。シーダと自前ワーカーの API 呼び出しにはリージョン間の往復遅延が乗る。
+
+### v1-lambda-b-vis30-idem-off-r3
+
+<!-- generated:start run:v1-lambda-b-vis30-idem-off-r3 -->
+- 目的: 可視性の変更が反映されるのを待ってから流し、可視性 360 秒で二重処理が 0 になるかを確かめる（可視性 30 秒と交互）
+- 条件: 条件 `vis30-idem-off` / 読み手 `lambda-esm` / キュー `sqsrp-v1-inspect`
+  - 設定値: `{"count":200,"rate":5,"timeout":60,"idle_before_sec":60,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"visibility":30}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v1-inspect","queue_visibility_sec":30,"function":"sqsrp-v1-esm","function_timeout_sec":60,"env":{"POISON_ENABLED":"true","PROCESS_DELAY_MS":"0","SPIKE_PROB":"0.03","IDEMPOTENCY":"off","REPORT_BATCH_ITEM_FAILURES":"false","SPIKE_EXTRA_SEC":"20","DELAY_BASE_SEC":"20","POISON_THRESHOLD_C":"300"},"esm":[{"state":"Enabled","batch":1,"max_concurrency":null,"report_batch_item_failures":false}]}`
+- 空き時間: 実測 411.5 秒（目標 60 秒）
+- 投入: 200 件、要求レート 5/秒、実測 5.01/秒、ロット 3、グループ 6、交互投入 false
+- 観測値: `{"sent":200,"duplicate_records":4,"keys_more_than_once":4,"missing":0}`
+  - V1: `{"sent":200,"ledgerRecords":204,"distinctKeys":200,"duplicateRecords":4,"missing":0,"keysProcessedMoreThanOnce":4,"receiveCountDistribution":{"1":200,"2":4},"durationMs":{"p50":20013,"p95":20024,"max":40035}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":204,"sqs_NumberOfMessagesSent":200,"sqsrp-v1-esm_Invocations":204,"sqsrp-v1-esm_Errors":0}`
+<!-- generated:end run:v1-lambda-b-vis30-idem-off-r3 -->
+
+**解釈**: spike（処理 30 秒超）4 件、二重記録 4 件、欠落 0 件。計画全体の解釈は上の「まとめ・解釈」を参照。
+
+**残る交絡**: 空き時間は実測 412 秒。実行環境は EC2（r6a.large、ap-northeast-1a）で、AWS リソースは us-west-2。シーダと自前ワーカーの API 呼び出しにはリージョン間の往復遅延が乗る。
+
+### v1-lambda-b-vis360-idem-off-r3
+
+<!-- generated:start run:v1-lambda-b-vis360-idem-off-r3 -->
+- 目的: 可視性の変更が反映されるのを待ってから流し、可視性 360 秒で二重処理が 0 になるかを確かめる（可視性 30 秒と交互）
+- 条件: 条件 `vis360-idem-off` / 読み手 `lambda-esm` / キュー `sqsrp-v1-inspect`
+  - 設定値: `{"count":200,"rate":5,"timeout":60,"idle_before_sec":60,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"visibility":360}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v1-inspect","queue_visibility_sec":360,"function":"sqsrp-v1-esm","function_timeout_sec":60,"env":{"POISON_ENABLED":"true","PROCESS_DELAY_MS":"0","SPIKE_PROB":"0.03","IDEMPOTENCY":"off","REPORT_BATCH_ITEM_FAILURES":"false","SPIKE_EXTRA_SEC":"20","DELAY_BASE_SEC":"20","POISON_THRESHOLD_C":"300"},"esm":[{"state":"Enabled","batch":1,"max_concurrency":null,"report_batch_item_failures":false}]}`
+- 空き時間: 実測 409.1 秒（目標 60 秒）
+- 投入: 200 件、要求レート 5/秒、実測 5.01/秒、ロット 3、グループ 6、交互投入 false
+- 観測値: `{"sent":200,"duplicate_records":0,"keys_more_than_once":0,"missing":0}`
+  - V1: `{"sent":200,"ledgerRecords":200,"distinctKeys":200,"duplicateRecords":0,"missing":0,"keysProcessedMoreThanOnce":0,"receiveCountDistribution":{"1":200},"durationMs":{"p50":20013,"p95":20027,"max":40038}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":200,"sqs_NumberOfMessagesSent":200,"sqsrp-v1-esm_Invocations":200,"sqsrp-v1-esm_Errors":0}`
+<!-- generated:end run:v1-lambda-b-vis360-idem-off-r3 -->
+
+**解釈**: spike（処理 30 秒超）8 件、二重記録 0 件、欠落 0 件。計画全体の解釈は上の「まとめ・解釈」を参照。
+
+**残る交絡**: 空き時間は実測 409 秒。実行環境は EC2（r6a.large、ap-northeast-1a）で、AWS リソースは us-west-2。シーダと自前ワーカーの API 呼び出しにはリージョン間の往復遅延が乗る。
+
+## v1-self-b
+
+<!-- generated:start plan:v1-self-b -->
+条件ごとの集計（v1-self-b）
+
+| 条件 | 回数 | sent（平均 [最小, 最大]） | duplicate_records（平均 [最小, 最大]） | keys_more_than_once（平均 [最小, 最大]） | missing（平均 [最小, 最大]） | 判定 |
+|---|---|---|---|---|---|---|
+| fixed30 | 3 | 100 [100, 100] | 4.33 [3, 5] | 4.33 [3, 5] | 0 [0, 0] | 3 回以上 |
+<!-- generated:end plan:v1-self-b -->
+
+**まとめ・解釈**: 追加検証 B（最初の版）。spike の確率を 0.15 に上げ、投入を 0.3 件/秒にした。ただしハーネスの既定どおりワーカーは投入の後に起動したので、開始時に 100 件たまっていた（投入から処理開始までの待ち p50 約 290 秒、10 本すべてが処理中の時間が約 8 割）。可視性 30 秒固定では spike 12 / 14 / 12 件に対し二重 5 / 5 / 3 件で、spike の約 3 分の 1 だけが二重になった。二重になったものの 2 回目の受信は、1 回目の開始から 30〜40 秒後だった。v1-self と同じく、滞留があると、可視性が切れて戻ったメッセージがすぐには再受信されないことと合う。
+
+**残る交絡**: 自前ワーカーは投入（seed）が終わってから起動しており、開始時点でキューに全件がたまっていた（ハーネスの既定の動き）。ハートビートとの比較（v1-self-hb-b）は滞留の条件がそろっているので比べられる。実行環境は EC2（r6a.large、ap-northeast-1a）で、AWS リソースは us-west-2。シーダと自前ワーカーの API 呼び出しにはリージョン間の往復遅延が乗る。試行の間に 90 秒の静止時間を置き、試行後に台帳の読み手が計画の読み手だけかを確かめた（V1 Lambda・V1 Pipe・V2 の最初の 4 試行より後）
+
+### v1-self-b-fixed30-r1
+
+<!-- generated:start run:v1-self-b-fixed30-r1 -->
+- 目的: 処理が投入に追いつく状態（滞留なし）で、自前ワーカーの可視性 30 秒固定が二重処理を起こすかを見る
+- 条件: 条件 `fixed30` / 読み手 `self-worker` / キュー `sqsrp-v1-inspect`
+  - 設定値: `{"count":100,"rate":0.3,"visibility":30,"idle_before_sec":60,"parallel":10,"batch":1,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.15","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"note":"可視性 30 秒固定、ハートビートなし"}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v1-inspect","queue_visibility_sec":30}`
+- 空き時間: 実測 101824.1 秒（目標 60 秒）
+- 投入: 100 件、要求レート 0.3/秒、実測 0.3/秒、ロット 3、グループ 6、交互投入 false
+- 観測値: `{"sent":100,"duplicate_records":5,"keys_more_than_once":5,"missing":0}`
+  - V1: `{"sent":100,"ledgerRecords":105,"distinctKeys":100,"duplicateRecords":5,"missing":0,"keysProcessedMoreThanOnce":5,"receiveCountDistribution":{"1":100,"2":5},"durationMs":{"p50":20018,"p95":40038,"max":40040}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":105,"sqs_NumberOfMessagesSent":100}`
+<!-- generated:end run:v1-self-b-fixed30-r1 -->
+
+**解釈**: spike（処理 30 秒超）12 件、二重記録 5 件、欠落 0 件。計画全体の解釈は上の「まとめ・解釈」を参照。
+
+**残る交絡**: 空き時間は実測 101824 秒。実行環境は EC2（r6a.large、ap-northeast-1a）で、AWS リソースは us-west-2。シーダと自前ワーカーの API 呼び出しにはリージョン間の往復遅延が乗る。自前ワーカーは投入（seed）が終わってから起動しており、開始時点でキューに全件がたまっていた（ハーネスの既定の動き）。
+
+### v1-self-b-fixed30-r2
+
+<!-- generated:start run:v1-self-b-fixed30-r2 -->
+- 目的: 処理が投入に追いつく状態（滞留なし）で、自前ワーカーの可視性 30 秒固定が二重処理を起こすかを見る
+- 条件: 条件 `fixed30` / 読み手 `self-worker` / キュー `sqsrp-v1-inspect`
+  - 設定値: `{"count":100,"rate":0.3,"visibility":30,"idle_before_sec":60,"parallel":10,"batch":1,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.15","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"note":"可視性 30 秒固定、ハートビートなし"}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v1-inspect","queue_visibility_sec":30}`
+- 空き時間: 実測 2061.4 秒（目標 60 秒）
+- 投入: 100 件、要求レート 0.3/秒、実測 0.3/秒、ロット 3、グループ 6、交互投入 false
+- 観測値: `{"sent":100,"duplicate_records":5,"keys_more_than_once":5,"missing":0}`
+  - V1: `{"sent":100,"ledgerRecords":105,"distinctKeys":100,"duplicateRecords":5,"missing":0,"keysProcessedMoreThanOnce":5,"receiveCountDistribution":{"1":100,"2":5},"durationMs":{"p50":20018,"p95":40036,"max":40041}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":105,"sqs_NumberOfMessagesSent":100}`
+<!-- generated:end run:v1-self-b-fixed30-r2 -->
+
+**解釈**: spike（処理 30 秒超）14 件、二重記録 5 件、欠落 0 件。計画全体の解釈は上の「まとめ・解釈」を参照。
+
+**残る交絡**: 空き時間は実測 2061 秒。実行環境は EC2（r6a.large、ap-northeast-1a）で、AWS リソースは us-west-2。シーダと自前ワーカーの API 呼び出しにはリージョン間の往復遅延が乗る。自前ワーカーは投入（seed）が終わってから起動しており、開始時点でキューに全件がたまっていた（ハーネスの既定の動き）。
+
+### v1-self-b-fixed30-r3
+
+<!-- generated:start run:v1-self-b-fixed30-r3 -->
+- 目的: 処理が投入に追いつく状態（滞留なし）で、自前ワーカーの可視性 30 秒固定が二重処理を起こすかを見る
+- 条件: 条件 `fixed30` / 読み手 `self-worker` / キュー `sqsrp-v1-inspect`
+  - 設定値: `{"count":100,"rate":0.3,"visibility":30,"idle_before_sec":60,"parallel":10,"batch":1,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.15","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"note":"可視性 30 秒固定、ハートビートなし"}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v1-inspect","queue_visibility_sec":30}`
+- 空き時間: 実測 2042.5 秒（目標 60 秒）
+- 投入: 100 件、要求レート 0.3/秒、実測 0.3/秒、ロット 3、グループ 6、交互投入 false
+- 観測値: `{"sent":100,"duplicate_records":3,"keys_more_than_once":3,"missing":0}`
+  - V1: `{"sent":100,"ledgerRecords":103,"distinctKeys":100,"duplicateRecords":3,"missing":0,"keysProcessedMoreThanOnce":3,"receiveCountDistribution":{"1":100,"2":3},"durationMs":{"p50":20018,"p95":40038,"max":40040}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":103,"sqs_NumberOfMessagesSent":100}`
+<!-- generated:end run:v1-self-b-fixed30-r3 -->
+
+**解釈**: spike（処理 30 秒超）12 件、二重記録 3 件、欠落 0 件。計画全体の解釈は上の「まとめ・解釈」を参照。
+
+**残る交絡**: 空き時間は実測 2043 秒。実行環境は EC2（r6a.large、ap-northeast-1a）で、AWS リソースは us-west-2。シーダと自前ワーカーの API 呼び出しにはリージョン間の往復遅延が乗る。自前ワーカーは投入（seed）が終わってから起動しており、開始時点でキューに全件がたまっていた（ハーネスの既定の動き）。
+
+## v1-self-hb-b
+
+<!-- generated:start plan:v1-self-hb-b -->
+条件ごとの集計（v1-self-hb-b）
+
+| 条件 | 回数 | sent（平均 [最小, 最大]） | duplicate_records（平均 [最小, 最大]） | keys_more_than_once（平均 [最小, 最大]） | missing（平均 [最小, 最大]） | 判定 |
+|---|---|---|---|---|---|---|
+| heartbeat10 | 3 | 100 [100, 100] | 0 [0, 0] | 0 [0, 0] | 0 [0, 0] | 3 回以上 |
+<!-- generated:end plan:v1-self-hb-b -->
+
+**まとめ・解釈**: 追加検証 B（最初の版）のハートビート側。spike 17 / 14 / 19 件に対し二重は 3 回とも 0。v1-self-b（固定 30 秒、二重 5 / 5 / 3 件）と滞留の条件をそろえた比較で、ハートビートが二重処理を防いだと言える。
+
+**残る交絡**: 自前ワーカーは投入（seed）が終わってから起動しており、開始時点でキューに全件がたまっていた（ハーネスの既定の動き）。実行環境は EC2（r6a.large、ap-northeast-1a）で、AWS リソースは us-west-2。シーダと自前ワーカーの API 呼び出しにはリージョン間の往復遅延が乗る。試行の間に 90 秒の静止時間を置き、試行後に台帳の読み手が計画の読み手だけかを確かめた（V1 Lambda・V1 Pipe・V2 の最初の 4 試行より後）
+
+### v1-self-hb-b-heartbeat10-r1
+
+<!-- generated:start run:v1-self-hb-b-heartbeat10-r1 -->
+- 目的: 処理が投入に追いつく状態（滞留なし）で、自前ワーカーのハートビート（10 秒ごとに可視性を延長）が二重処理を起こすかを見る
+- 条件: 条件 `heartbeat10` / 読み手 `self-worker-heartbeat` / キュー `sqsrp-v1-inspect`
+  - 設定値: `{"count":100,"rate":0.3,"visibility":30,"idle_before_sec":60,"parallel":10,"batch":1,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.15","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"heartbeat":10,"note":"可視性 30 秒、10 秒ごとに延長"}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v1-inspect","queue_visibility_sec":30}`
+- 空き時間: 実測 148490.3 秒（目標 60 秒）
+- 投入: 100 件、要求レート 0.3/秒、実測 0.3/秒、ロット 3、グループ 6、交互投入 false
+- 観測値: `{"sent":100,"duplicate_records":0,"keys_more_than_once":0,"missing":0}`
+  - V1: `{"sent":100,"ledgerRecords":100,"distinctKeys":100,"duplicateRecords":0,"missing":0,"keysProcessedMoreThanOnce":0,"receiveCountDistribution":{"1":100},"durationMs":{"p50":20008,"p95":40008,"max":40009}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":100,"sqs_NumberOfMessagesSent":100}`
+<!-- generated:end run:v1-self-hb-b-heartbeat10-r1 -->
+
+**解釈**: spike（処理 30 秒超）17 件、二重記録 0 件、欠落 0 件。計画全体の解釈は上の「まとめ・解釈」を参照。
+
+**残る交絡**: 空き時間は実測 148490 秒。実行環境は EC2（r6a.large、ap-northeast-1a）で、AWS リソースは us-west-2。シーダと自前ワーカーの API 呼び出しにはリージョン間の往復遅延が乗る。自前ワーカーは投入（seed）が終わってから起動しており、開始時点でキューに全件がたまっていた（ハーネスの既定の動き）。
+
+### v1-self-hb-b-heartbeat10-r2
+
+<!-- generated:start run:v1-self-hb-b-heartbeat10-r2 -->
+- 目的: 処理が投入に追いつく状態（滞留なし）で、自前ワーカーのハートビート（10 秒ごとに可視性を延長）が二重処理を起こすかを見る
+- 条件: 条件 `heartbeat10` / 読み手 `self-worker-heartbeat` / キュー `sqsrp-v1-inspect`
+  - 設定値: `{"count":100,"rate":0.3,"visibility":30,"idle_before_sec":60,"parallel":10,"batch":1,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.15","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"heartbeat":10,"note":"可視性 30 秒、10 秒ごとに延長"}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v1-inspect","queue_visibility_sec":30}`
+- 空き時間: 実測 2052.7 秒（目標 60 秒）
+- 投入: 100 件、要求レート 0.3/秒、実測 0.3/秒、ロット 3、グループ 6、交互投入 false
+- 観測値: `{"sent":100,"duplicate_records":0,"keys_more_than_once":0,"missing":0}`
+  - V1: `{"sent":100,"ledgerRecords":100,"distinctKeys":100,"duplicateRecords":0,"missing":0,"keysProcessedMoreThanOnce":0,"receiveCountDistribution":{"1":100},"durationMs":{"p50":20007,"p95":40007,"max":40010}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":100,"sqs_NumberOfMessagesSent":100}`
+<!-- generated:end run:v1-self-hb-b-heartbeat10-r2 -->
+
+**解釈**: spike（処理 30 秒超）14 件、二重記録 0 件、欠落 0 件。計画全体の解釈は上の「まとめ・解釈」を参照。
+
+**残る交絡**: 空き時間は実測 2053 秒。実行環境は EC2（r6a.large、ap-northeast-1a）で、AWS リソースは us-west-2。シーダと自前ワーカーの API 呼び出しにはリージョン間の往復遅延が乗る。自前ワーカーは投入（seed）が終わってから起動しており、開始時点でキューに全件がたまっていた（ハーネスの既定の動き）。
+
+### v1-self-hb-b-heartbeat10-r3
+
+<!-- generated:start run:v1-self-hb-b-heartbeat10-r3 -->
+- 目的: 処理が投入に追いつく状態（滞留なし）で、自前ワーカーのハートビート（10 秒ごとに可視性を延長）が二重処理を起こすかを見る
+- 条件: 条件 `heartbeat10` / 読み手 `self-worker-heartbeat` / キュー `sqsrp-v1-inspect`
+  - 設定値: `{"count":100,"rate":0.3,"visibility":30,"idle_before_sec":60,"parallel":10,"batch":1,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.15","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"heartbeat":10,"note":"可視性 30 秒、10 秒ごとに延長"}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v1-inspect","queue_visibility_sec":30}`
+- 空き時間: 実測 2071.9 秒（目標 60 秒）
+- 投入: 100 件、要求レート 0.3/秒、実測 0.3/秒、ロット 3、グループ 6、交互投入 false
+- 観測値: `{"sent":100,"duplicate_records":0,"keys_more_than_once":0,"missing":0}`
+  - V1: `{"sent":100,"ledgerRecords":100,"distinctKeys":100,"duplicateRecords":0,"missing":0,"keysProcessedMoreThanOnce":0,"receiveCountDistribution":{"1":100},"durationMs":{"p50":20008,"p95":40008,"max":40009}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":100,"sqs_NumberOfMessagesSent":100}`
+<!-- generated:end run:v1-self-hb-b-heartbeat10-r3 -->
+
+**解釈**: spike（処理 30 秒超）19 件、二重記録 0 件、欠落 0 件。計画全体の解釈は上の「まとめ・解釈」を参照。
+
+**残る交絡**: 空き時間は実測 2072 秒。実行環境は EC2（r6a.large、ap-northeast-1a）で、AWS リソースは us-west-2。シーダと自前ワーカーの API 呼び出しにはリージョン間の往復遅延が乗る。自前ワーカーは投入（seed）が終わってから起動しており、開始時点でキューに全件がたまっていた（ハーネスの既定の動き）。
+
+## v1-self-c
+
+<!-- generated:start plan:v1-self-c -->
+条件ごとの集計（v1-self-c）
+
+| 条件 | 回数 | sent（平均 [最小, 最大]） | duplicate_records（平均 [最小, 最大]） | keys_more_than_once（平均 [最小, 最大]） | missing（平均 [最小, 最大]） | 判定 |
+|---|---|---|---|---|---|---|
+| fixed30 | 3 | 100 [100, 100] | 16.33 [14, 19] | 16.33 [14, 19] | 0 [0, 0] | 3 回以上 |
+<!-- generated:end plan:v1-self-c -->
+
+**まとめ・解釈**: 追加検証 B（取り直し）。ワーカーを投入の前に起動し、投入（0.3 件/秒）と同時に処理させた。投入から処理開始までの待ちは p50 0 秒で、滞留はない。この条件では、可視性 30 秒固定で spike が 3 回とも全件二重記録になった（spike 16 / 19 / 14 件 → 二重 16 / 19 / 14 件）。2 回目の受信は 1 回目の開始から 30〜37 秒後。Lambda・Pipes と同じ結果で、v1-self・v1-self-b で二重が一部だけだったのは滞留のせい、という仮説を確かめた。
+
+**残る交絡**: 自前ワーカーは投入の前に起動し、投入と同時に処理した（LIVE_WORKERS=1）。実行環境は EC2（r6a.large、ap-northeast-1a）で、AWS リソースは us-west-2。シーダと自前ワーカーの API 呼び出しにはリージョン間の往復遅延が乗る。試行の間に 90 秒の静止時間を置き、試行後に台帳の読み手が計画の読み手だけかを確かめた（V1 Lambda・V1 Pipe・V2 の最初の 4 試行より後）
+
+### v1-self-c-fixed30-r1
+
+<!-- generated:start run:v1-self-c-fixed30-r1 -->
+- 目的: （ワーカーを投入前に起動）処理が投入に追いつく状態（滞留なし）で、自前ワーカーの可視性 30 秒固定が二重処理を起こすかを見る
+- 条件: 条件 `fixed30` / 読み手 `self-worker` / キュー `sqsrp-v1-inspect`
+  - 設定値: `{"count":100,"rate":0.3,"visibility":30,"idle_before_sec":60,"parallel":10,"batch":1,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.15","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"note":"可視性 30 秒固定、ハートビートなし"}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v1-inspect","queue_visibility_sec":30}`
+- 空き時間: 実測 3361.6 秒（目標 60 秒）
+- 投入: 100 件、要求レート 0.3/秒、実測 0.3/秒、ロット 3、グループ 6、交互投入 false
+- 観測値: `{"sent":100,"duplicate_records":16,"keys_more_than_once":16,"missing":0}`
+  - V1: `{"sent":100,"ledgerRecords":116,"distinctKeys":100,"duplicateRecords":16,"missing":0,"keysProcessedMoreThanOnce":16,"receiveCountDistribution":{"1":100,"2":16},"durationMs":{"p50":20018,"p95":40038,"max":40041}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":116,"sqs_NumberOfMessagesSent":100}`
+<!-- generated:end run:v1-self-c-fixed30-r1 -->
+
+**解釈**: spike（処理 30 秒超）16 件、二重記録 16 件、欠落 0 件。計画全体の解釈は上の「まとめ・解釈」を参照。
+
+**残る交絡**: 空き時間は実測 3362 秒。実行環境は EC2（r6a.large、ap-northeast-1a）で、AWS リソースは us-west-2。シーダと自前ワーカーの API 呼び出しにはリージョン間の往復遅延が乗る。自前ワーカーは投入の前に起動し、投入と同時に処理した（LIVE_WORKERS=1）。
+
+### v1-self-c-fixed30-r2
+
+<!-- generated:start run:v1-self-c-fixed30-r2 -->
+- 目的: （ワーカーを投入前に起動）処理が投入に追いつく状態（滞留なし）で、自前ワーカーの可視性 30 秒固定が二重処理を起こすかを見る
+- 条件: 条件 `fixed30` / 読み手 `self-worker` / キュー `sqsrp-v1-inspect`
+  - 設定値: `{"count":100,"rate":0.3,"visibility":30,"idle_before_sec":60,"parallel":10,"batch":1,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.15","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"note":"可視性 30 秒固定、ハートビートなし"}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v1-inspect","queue_visibility_sec":30}`
+- 空き時間: 実測 2312.4 秒（目標 60 秒）
+- 投入: 100 件、要求レート 0.3/秒、実測 0.3/秒、ロット 3、グループ 6、交互投入 false
+- 観測値: `{"sent":100,"duplicate_records":19,"keys_more_than_once":19,"missing":0}`
+  - V1: `{"sent":100,"ledgerRecords":119,"distinctKeys":100,"duplicateRecords":19,"missing":0,"keysProcessedMoreThanOnce":19,"receiveCountDistribution":{"1":100,"2":19},"durationMs":{"p50":20018,"p95":40039,"max":40040}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":119,"sqs_NumberOfMessagesSent":100}`
+<!-- generated:end run:v1-self-c-fixed30-r2 -->
+
+**解釈**: spike（処理 30 秒超）19 件、二重記録 19 件、欠落 0 件。計画全体の解釈は上の「まとめ・解釈」を参照。
+
+**残る交絡**: 空き時間は実測 2312 秒。実行環境は EC2（r6a.large、ap-northeast-1a）で、AWS リソースは us-west-2。シーダと自前ワーカーの API 呼び出しにはリージョン間の往復遅延が乗る。自前ワーカーは投入の前に起動し、投入と同時に処理した（LIVE_WORKERS=1）。
+
+### v1-self-c-fixed30-r3
+
+<!-- generated:start run:v1-self-c-fixed30-r3 -->
+- 目的: （ワーカーを投入前に起動）処理が投入に追いつく状態（滞留なし）で、自前ワーカーの可視性 30 秒固定が二重処理を起こすかを見る
+- 条件: 条件 `fixed30` / 読み手 `self-worker` / キュー `sqsrp-v1-inspect`
+  - 設定値: `{"count":100,"rate":0.3,"visibility":30,"idle_before_sec":60,"parallel":10,"batch":1,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.15","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"note":"可視性 30 秒固定、ハートビートなし"}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v1-inspect","queue_visibility_sec":30}`
+- 空き時間: 実測 1023.5 秒（目標 60 秒）
+- 投入: 100 件、要求レート 0.3/秒、実測 0.3/秒、ロット 3、グループ 6、交互投入 false
+- 観測値: `{"sent":100,"duplicate_records":14,"keys_more_than_once":14,"missing":0}`
+  - V1: `{"sent":100,"ledgerRecords":114,"distinctKeys":100,"duplicateRecords":14,"missing":0,"keysProcessedMoreThanOnce":14,"receiveCountDistribution":{"1":100,"2":14},"durationMs":{"p50":20018,"p95":40039,"max":40040}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":114,"sqs_NumberOfMessagesSent":100}`
+<!-- generated:end run:v1-self-c-fixed30-r3 -->
+
+**解釈**: spike（処理 30 秒超）14 件、二重記録 14 件、欠落 0 件。計画全体の解釈は上の「まとめ・解釈」を参照。
+
+**残る交絡**: 空き時間は実測 1024 秒。実行環境は EC2（r6a.large、ap-northeast-1a）で、AWS リソースは us-west-2。シーダと自前ワーカーの API 呼び出しにはリージョン間の往復遅延が乗る。自前ワーカーは投入の前に起動し、投入と同時に処理した（LIVE_WORKERS=1）。
+
+## v1-self-hb-c
+
+<!-- generated:start plan:v1-self-hb-c -->
+条件ごとの集計（v1-self-hb-c）
+
+| 条件 | 回数 | sent（平均 [最小, 最大]） | duplicate_records（平均 [最小, 最大]） | keys_more_than_once（平均 [最小, 最大]） | missing（平均 [最小, 最大]） | 判定 |
+|---|---|---|---|---|---|---|
+| heartbeat10 | 3 | 100 [100, 100] | 0 [0, 0] | 0 [0, 0] | 0 [0, 0] | 3 回以上 |
+<!-- generated:end plan:v1-self-hb-c -->
+
+**まとめ・解釈**: 追加検証 B（取り直し）のハートビート側。滞留なしの条件で、spike 16 / 18 / 13 件に対し二重は 3 回とも 0。v1-self-c（全件二重）と条件をそろえた比較で、ハートビートが二重処理を防ぐことが言える。
+
+**残る交絡**: 自前ワーカーは投入の前に起動し、投入と同時に処理した（LIVE_WORKERS=1）。実行環境は EC2（r6a.large、ap-northeast-1a）で、AWS リソースは us-west-2。シーダと自前ワーカーの API 呼び出しにはリージョン間の往復遅延が乗る。試行の間に 90 秒の静止時間を置き、試行後に台帳の読み手が計画の読み手だけかを確かめた（V1 Lambda・V1 Pipe・V2 の最初の 4 試行より後）
+
+### v1-self-hb-c-heartbeat10-r1
+
+<!-- generated:start run:v1-self-hb-c-heartbeat10-r1 -->
+- 目的: （ワーカーを投入前に起動）処理が投入に追いつく状態（滞留なし）で、自前ワーカーのハートビート（10 秒ごとに可視性を延長）が二重処理を起こすかを見る
+- 条件: 条件 `heartbeat10` / 読み手 `self-worker-heartbeat` / キュー `sqsrp-v1-inspect`
+  - 設定値: `{"count":100,"rate":0.3,"visibility":30,"idle_before_sec":60,"parallel":10,"batch":1,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.15","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"heartbeat":10,"note":"可視性 30 秒、10 秒ごとに延長"}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v1-inspect","queue_visibility_sec":30}`
+- 空き時間: 実測 3372.2 秒（目標 60 秒）
+- 投入: 100 件、要求レート 0.3/秒、実測 0.3/秒、ロット 3、グループ 6、交互投入 false
+- 観測値: `{"sent":100,"duplicate_records":0,"keys_more_than_once":0,"missing":0}`
+  - V1: `{"sent":100,"ledgerRecords":100,"distinctKeys":100,"duplicateRecords":0,"missing":0,"keysProcessedMoreThanOnce":0,"receiveCountDistribution":{"1":100},"durationMs":{"p50":20008,"p95":40008,"max":40010}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":100,"sqs_NumberOfMessagesSent":100}`
+<!-- generated:end run:v1-self-hb-c-heartbeat10-r1 -->
+
+**解釈**: spike（処理 30 秒超）16 件、二重記録 0 件、欠落 0 件。計画全体の解釈は上の「まとめ・解釈」を参照。
+
+**残る交絡**: 空き時間は実測 3372 秒。実行環境は EC2（r6a.large、ap-northeast-1a）で、AWS リソースは us-west-2。シーダと自前ワーカーの API 呼び出しにはリージョン間の往復遅延が乗る。自前ワーカーは投入の前に起動し、投入と同時に処理した（LIVE_WORKERS=1）。
+
+### v1-self-hb-c-heartbeat10-r2
+
+<!-- generated:start run:v1-self-hb-c-heartbeat10-r2 -->
+- 目的: （ワーカーを投入前に起動）処理が投入に追いつく状態（滞留なし）で、自前ワーカーのハートビート（10 秒ごとに可視性を延長）が二重処理を起こすかを見る
+- 条件: 条件 `heartbeat10` / 読み手 `self-worker-heartbeat` / キュー `sqsrp-v1-inspect`
+  - 設定値: `{"count":100,"rate":0.3,"visibility":30,"idle_before_sec":60,"parallel":10,"batch":1,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.15","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"heartbeat":10,"note":"可視性 30 秒、10 秒ごとに延長"}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v1-inspect","queue_visibility_sec":30}`
+- 空き時間: 実測 1689.5 秒（目標 60 秒）
+- 投入: 100 件、要求レート 0.3/秒、実測 0.3/秒、ロット 3、グループ 6、交互投入 false
+- 観測値: `{"sent":100,"duplicate_records":0,"keys_more_than_once":0,"missing":0}`
+  - V1: `{"sent":100,"ledgerRecords":100,"distinctKeys":100,"duplicateRecords":0,"missing":0,"keysProcessedMoreThanOnce":0,"receiveCountDistribution":{"1":100},"durationMs":{"p50":20008,"p95":40008,"max":40010}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":100,"sqs_NumberOfMessagesSent":100}`
+<!-- generated:end run:v1-self-hb-c-heartbeat10-r2 -->
+
+**解釈**: spike（処理 30 秒超）18 件、二重記録 0 件、欠落 0 件。計画全体の解釈は上の「まとめ・解釈」を参照。
+
+**残る交絡**: 空き時間は実測 1689 秒。実行環境は EC2（r6a.large、ap-northeast-1a）で、AWS リソースは us-west-2。シーダと自前ワーカーの API 呼び出しにはリージョン間の往復遅延が乗る。自前ワーカーは投入の前に起動し、投入と同時に処理した（LIVE_WORKERS=1）。
+
+### v1-self-hb-c-heartbeat10-r3
+
+<!-- generated:start run:v1-self-hb-c-heartbeat10-r3 -->
+- 目的: （ワーカーを投入前に起動）処理が投入に追いつく状態（滞留なし）で、自前ワーカーのハートビート（10 秒ごとに可視性を延長）が二重処理を起こすかを見る
+- 条件: 条件 `heartbeat10` / 読み手 `self-worker-heartbeat` / キュー `sqsrp-v1-inspect`
+  - 設定値: `{"count":100,"rate":0.3,"visibility":30,"idle_before_sec":60,"parallel":10,"batch":1,"env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.15","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"},"heartbeat":10,"note":"可視性 30 秒、10 秒ごとに延長"}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v1-inspect","queue_visibility_sec":30}`
+- 空き時間: 実測 1030.2 秒（目標 60 秒）
+- 投入: 100 件、要求レート 0.3/秒、実測 0.3/秒、ロット 3、グループ 6、交互投入 false
+- 観測値: `{"sent":100,"duplicate_records":0,"keys_more_than_once":0,"missing":0}`
+  - V1: `{"sent":100,"ledgerRecords":100,"distinctKeys":100,"duplicateRecords":0,"missing":0,"keysProcessedMoreThanOnce":0,"receiveCountDistribution":{"1":100},"durationMs":{"p50":20008,"p95":40008,"max":40012}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":100,"sqs_NumberOfMessagesSent":100}`
+<!-- generated:end run:v1-self-hb-c-heartbeat10-r3 -->
+
+**解釈**: spike（処理 30 秒超）13 件、二重記録 0 件、欠落 0 件。計画全体の解釈は上の「まとめ・解釈」を参照。
+
+**残る交絡**: 空き時間は実測 1030 秒。実行環境は EC2（r6a.large、ap-northeast-1a）で、AWS リソースは us-west-2。シーダと自前ワーカーの API 呼び出しにはリージョン間の往復遅延が乗る。自前ワーカーは投入の前に起動し、投入と同時に処理した（LIVE_WORKERS=1）。
+
+## v2-self-b
+
+<!-- generated:start plan:v2-self-b -->
+条件ごとの集計（v2-self-b）
+
+| 条件 | 回数 | late_messages（平均 [最小, 最大]） | lots_out_of_order（平均 [最小, 最大]） | regression（平均 [最小, 最大]） | invalid（平均 [最小, 最大]） | peak_groups（平均 [最小, 最大]） | peak_concurrency（平均 [最小, 最大]） | throughput_per_sec（平均 [最小, 最大]） | 判定 |
+|---|---|---|---|---|---|---|---|---|---|
+| self1-rate1 | 1 | 275 [275, 275] | 30 [30, 30] | 275 [275, 275] | 61 [61, 61] | 1 [1, 1] | 1 [1, 1] | 1.7 [1.7, 1.7] | **傾向**（3 回未満） |
+<!-- generated:end plan:v2-self-b -->
+
+**まとめ・解釈**: 追加検証 C の最初の試み（1 回で中止）。投入を 1 件/秒にしたが、ワーカーが投入の後に起動したので 420 件がたまった状態で処理した（投入から処理終了まで p50 約 337 秒）。順序崩れはロット 30/30、遅れて届いた件数 275 で、v2-self と同じ傾向。滞留がない条件にはなっていないので、v2-self-c で取り直した。
+
+**残る交絡**: 自前ワーカーは投入（seed）が終わってから起動しており、開始時点でキューに全件がたまっていた（ハーネスの既定の動き）。1 回だけなので傾向。実行環境は EC2（r6a.large、ap-northeast-1a）で、AWS リソースは us-west-2。シーダと自前ワーカーの API 呼び出しにはリージョン間の往復遅延が乗る
+
+### v2-self-b-self1-rate1-r1
+
+<!-- generated:start run:v2-self-b-self1-rate1-r1 -->
+- 目的: 滞留がない状態（投入 1 件/秒 < 処理約 1.7 件/秒）でも、標準キュー自体が順序を崩すかを自前ワーカー 1 本で見る
+- 条件: 条件 `self1-rate1` / 読み手 `self-worker` / キュー `sqsrp-v2-roast-std`
+  - 設定値: `{"lots":5,"groups":6,"rate":1,"interleave":true,"idle_before_sec":30,"parallel":1,"batch":1,"worker_visibility":60,"note":"自前ワーカー 1 本、投入 1 件/秒","env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"}}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v2-roast-std","queue_visibility_sec":60}`
+- 空き時間: 実測 107460.7 秒（目標 30 秒）
+- 投入: 420 件、要求レート 1/秒、実測 1/秒、ロット 5、グループ 6、交互投入 true
+- 観測値: `{"late_messages":275,"lots_out_of_order":30,"regression":275,"invalid":61,"peak_groups":1,"peak_concurrency":1,"throughput_per_sec":1.7}`
+  - 順序: `{"by":"receive_order","messages":420,"lateMessages":275,"lots":30,"lotsOutOfOrder":30,"machinesOutOfOrder":6,"transitions":{"ok":84,"regression":275,"invalid":61}}`
+  - 順序（開始時刻基準）: `{"by":"start_ms","messages":420,"lateMessages":275,"lots":30,"lotsOutOfOrder":30,"machinesOutOfOrder":6,"transitions":{"ok":84,"regression":275,"invalid":61}}`
+  - 並列度: `{"messages":420,"peakConcurrentProcessing":1,"peakConcurrentGroups":1,"spanSec":247.77,"throughputPerSec":1.7,"endToEndMs":{"p50":336700,"p95":414431,"max":426753}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":420,"sqs_NumberOfMessagesSent":420}`
+<!-- generated:end run:v2-self-b-self1-rate1-r1 -->
+
+**解釈**: 順序崩れのロット 30/30、遅れて届いた件数 275、同時処理のピーク 1、スループット 1.7 件/秒。計画全体の解釈は上の「まとめ・解釈」を参照。
+
+**残る交絡**: 空き時間は実測 107461 秒。実行環境は EC2（r6a.large、ap-northeast-1a）で、AWS リソースは us-west-2。シーダと自前ワーカーの API 呼び出しにはリージョン間の往復遅延が乗る。自前ワーカーは投入（seed）が終わってから起動しており、開始時点でキューに全件がたまっていた（ハーネスの既定の動き）。
+
+## v2-self-c
+
+<!-- generated:start plan:v2-self-c -->
+条件ごとの集計（v2-self-c）
+
+| 条件 | 回数 | late_messages（平均 [最小, 最大]） | lots_out_of_order（平均 [最小, 最大]） | regression（平均 [最小, 最大]） | invalid（平均 [最小, 最大]） | peak_groups（平均 [最小, 最大]） | peak_concurrency（平均 [最小, 最大]） | throughput_per_sec（平均 [最小, 最大]） | 判定 |
+|---|---|---|---|---|---|---|---|---|---|
+| self1-rate1 | 3 | 0 [0, 0] | 0 [0, 0] | 0 [0, 0] | 0 [0, 0] | 1 [1, 1] | 1 [1, 1] | 1 [1, 1] | 3 回以上 |
+<!-- generated:end plan:v2-self-c -->
+
+**まとめ・解釈**: 追加検証 C（取り直し）。自前ワーカー 1 本を投入の前に起動し、投入 1 件/秒（処理能力約 1.7 件/秒より低い）と同時に処理させた。投入から処理終了までは p50 約 210ms で、滞留はない。この条件では 3 回とも順序崩れは 0（ロット 0/30、遅れて届いた件数 0）だった。v2-self（滞留 420 件で 30/30 が崩れた）と並べると、自前ワーカー 1 本で並列がなくても、キューにメッセージがたまると標準キューは順序を崩し、たまらなければこの規模では崩れなかった。ただし標準キューは順序を保証しないので、崩れが 0 だったことは「守られる」ことを意味しない。
+
+**残る交絡**: v2-self との違いは、ワーカーの起動時刻（滞留の有無）と投入レート（25 件/秒 → 1 件/秒）の 2 つで、どちらが効いたかは分けていない（滞留の有無はレートとワーカーの起動時刻の両方で決まる）。自前ワーカーは投入の前に起動し、投入と同時に処理した（LIVE_WORKERS=1）。実行環境は EC2（r6a.large、ap-northeast-1a）で、AWS リソースは us-west-2。シーダと自前ワーカーの API 呼び出しにはリージョン間の往復遅延が乗る。試行の間に 90 秒の静止時間を置き、試行後に台帳の読み手が計画の読み手だけかを確かめた（V1 Lambda・V1 Pipe・V2 の最初の 4 試行より後）
+
+### v2-self-c-self1-rate1-r1
+
+<!-- generated:start run:v2-self-c-self1-rate1-r1 -->
+- 目的: （ワーカーを投入前に起動）滞留がない状態（投入 1 件/秒 < 処理約 1.7 件/秒）でも、標準キュー自体が順序を崩すかを自前ワーカー 1 本で見る
+- 条件: 条件 `self1-rate1` / 読み手 `self-worker` / キュー `sqsrp-v2-roast-std`
+  - 設定値: `{"lots":5,"groups":6,"rate":1,"interleave":true,"idle_before_sec":30,"parallel":1,"batch":1,"worker_visibility":60,"note":"自前ワーカー 1 本、投入 1 件/秒","env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"}}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v2-roast-std","queue_visibility_sec":60}`
+- 空き時間: 実測 6094.8 秒（目標 30 秒）
+- 投入: 420 件、要求レート 1/秒、実測 1/秒、ロット 5、グループ 6、交互投入 true
+- 観測値: `{"late_messages":0,"lots_out_of_order":0,"regression":0,"invalid":0,"peak_groups":1,"peak_concurrency":1,"throughput_per_sec":1}`
+  - 順序: `{"by":"receive_order","messages":420,"lateMessages":0,"lots":30,"lotsOutOfOrder":0,"machinesOutOfOrder":0,"transitions":{"ok":420}}`
+  - 順序（開始時刻基準）: `{"by":"start_ms","messages":420,"lateMessages":0,"lots":30,"lotsOutOfOrder":0,"machinesOutOfOrder":0,"transitions":{"ok":420}}`
+  - 並列度: `{"messages":420,"peakConcurrentProcessing":1,"peakConcurrentGroups":1,"spanSec":419.09,"throughputPerSec":1,"endToEndMs":{"p50":210,"p95":227,"max":577}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":420,"sqs_NumberOfMessagesSent":420}`
+<!-- generated:end run:v2-self-c-self1-rate1-r1 -->
+
+**解釈**: 順序崩れのロット 0/30、遅れて届いた件数 0、同時処理のピーク 1、スループット 1 件/秒。計画全体の解釈は上の「まとめ・解釈」を参照。
+
+**残る交絡**: 空き時間は実測 6095 秒。実行環境は EC2（r6a.large、ap-northeast-1a）で、AWS リソースは us-west-2。シーダと自前ワーカーの API 呼び出しにはリージョン間の往復遅延が乗る。自前ワーカーは投入の前に起動し、投入と同時に処理した（LIVE_WORKERS=1）。
+
+### v2-self-c-self1-rate1-r2
+
+<!-- generated:start run:v2-self-c-self1-rate1-r2 -->
+- 目的: （ワーカーを投入前に起動）滞留がない状態（投入 1 件/秒 < 処理約 1.7 件/秒）でも、標準キュー自体が順序を崩すかを自前ワーカー 1 本で見る
+- 条件: 条件 `self1-rate1` / 読み手 `self-worker` / キュー `sqsrp-v2-roast-std`
+  - 設定値: `{"lots":5,"groups":6,"rate":1,"interleave":true,"idle_before_sec":30,"parallel":1,"batch":1,"worker_visibility":60,"note":"自前ワーカー 1 本、投入 1 件/秒","env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"}}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v2-roast-std","queue_visibility_sec":60}`
+- 空き時間: 実測 701.7 秒（目標 30 秒）
+- 投入: 420 件、要求レート 1/秒、実測 1/秒、ロット 5、グループ 6、交互投入 true
+- 観測値: `{"late_messages":0,"lots_out_of_order":0,"regression":0,"invalid":0,"peak_groups":1,"peak_concurrency":1,"throughput_per_sec":1}`
+  - 順序: `{"by":"receive_order","messages":420,"lateMessages":0,"lots":30,"lotsOutOfOrder":0,"machinesOutOfOrder":0,"transitions":{"ok":420}}`
+  - 順序（開始時刻基準）: `{"by":"start_ms","messages":420,"lateMessages":0,"lots":30,"lotsOutOfOrder":0,"machinesOutOfOrder":0,"transitions":{"ok":420}}`
+  - 並列度: `{"messages":420,"peakConcurrentProcessing":1,"peakConcurrentGroups":1,"spanSec":419.09,"throughputPerSec":1,"endToEndMs":{"p50":212,"p95":246,"max":527}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":420,"sqs_NumberOfMessagesSent":420}`
+<!-- generated:end run:v2-self-c-self1-rate1-r2 -->
+
+**解釈**: 順序崩れのロット 0/30、遅れて届いた件数 0、同時処理のピーク 1、スループット 1 件/秒。計画全体の解釈は上の「まとめ・解釈」を参照。
+
+**残る交絡**: 空き時間は実測 702 秒。実行環境は EC2（r6a.large、ap-northeast-1a）で、AWS リソースは us-west-2。シーダと自前ワーカーの API 呼び出しにはリージョン間の往復遅延が乗る。自前ワーカーは投入の前に起動し、投入と同時に処理した（LIVE_WORKERS=1）。
+
+### v2-self-c-self1-rate1-r3
+
+<!-- generated:start run:v2-self-c-self1-rate1-r3 -->
+- 目的: （ワーカーを投入前に起動）滞留がない状態（投入 1 件/秒 < 処理約 1.7 件/秒）でも、標準キュー自体が順序を崩すかを自前ワーカー 1 本で見る
+- 条件: 条件 `self1-rate1` / 読み手 `self-worker` / キュー `sqsrp-v2-roast-std`
+  - 設定値: `{"lots":5,"groups":6,"rate":1,"interleave":true,"idle_before_sec":30,"parallel":1,"batch":1,"worker_visibility":60,"note":"自前ワーカー 1 本、投入 1 件/秒","env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"}}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v2-roast-std","queue_visibility_sec":60}`
+- 空き時間: 実測 720.5 秒（目標 30 秒）
+- 投入: 420 件、要求レート 1/秒、実測 1/秒、ロット 5、グループ 6、交互投入 true
+- 観測値: `{"late_messages":0,"lots_out_of_order":0,"regression":0,"invalid":0,"peak_groups":1,"peak_concurrency":1,"throughput_per_sec":1}`
+  - 順序: `{"by":"receive_order","messages":420,"lateMessages":0,"lots":30,"lotsOutOfOrder":0,"machinesOutOfOrder":0,"transitions":{"ok":420}}`
+  - 順序（開始時刻基準）: `{"by":"start_ms","messages":420,"lateMessages":0,"lots":30,"lotsOutOfOrder":0,"machinesOutOfOrder":0,"transitions":{"ok":420}}`
+  - 並列度: `{"messages":420,"peakConcurrentProcessing":1,"peakConcurrentGroups":1,"spanSec":419.1,"throughputPerSec":1,"endToEndMs":{"p50":209,"p95":248,"max":537}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":420,"sqs_NumberOfMessagesSent":420}`
+<!-- generated:end run:v2-self-c-self1-rate1-r3 -->
+
+**解釈**: 順序崩れのロット 0/30、遅れて届いた件数 0、同時処理のピーク 1、スループット 1 件/秒。計画全体の解釈は上の「まとめ・解釈」を参照。
+
+**残る交絡**: 空き時間は実測 720 秒。実行環境は EC2（r6a.large、ap-northeast-1a）で、AWS リソースは us-west-2。シーダと自前ワーカーの API 呼び出しにはリージョン間の往復遅延が乗る。自前ワーカーは投入の前に起動し、投入と同時に処理した（LIVE_WORKERS=1）。
+
+## v2-lambda-b
+
+<!-- generated:start plan:v2-lambda-b -->
+条件ごとの集計（v2-lambda-b）
+
+| 条件 | 回数 | late_messages（平均 [最小, 最大]） | lots_out_of_order（平均 [最小, 最大]） | regression（平均 [最小, 最大]） | invalid（平均 [最小, 最大]） | peak_groups（平均 [最小, 最大]） | peak_concurrency（平均 [最小, 最大]） | throughput_per_sec（平均 [最小, 最大]） | 判定 |
+|---|---|---|---|---|---|---|---|---|---|
+| parallel5-rate5 | 3 | 0 [0, 0] | 0 [0, 0] | 0 [0, 0] | 0 [0, 0] | 3 [3, 3] | 3 [3, 3] | 5.04 [5.04, 5.04] | 3 回以上 |
+<!-- generated:end plan:v2-lambda-b -->
+
+**まとめ・解釈**: 追加検証 D。Lambda 並列（MaximumConcurrency 5、バッチ 10）で投入を 5 件/秒にすると、3 回とも順序崩れは 0（ロット 0/30）だった。同時処理のピークは 3 本、投入から処理終了まで p50 約 97ms で、滞留はない。予備実験（cal-v2-calibrate2、1 回）と同じ結果を 3 回で確かめた。v2-lambda（25 件/秒で 28〜30/30 が崩れた）との違いはレートだけ。
+
+**残る交絡**: レートを上げると、同時処理の本数（3 → 5）と、バッチに複数のメッセージが入ること、わずかな滞留の 3 つが同時に変わるので、崩れの原因をどれか 1 つには絞れない。CloudWatch の NumberOfMessagesReceived・Invocations は 1 分〜5 分の集計窓に前後の試行が混ざる（たとえば 200 件の試行で Sent が 600 になる）。試行単位の件数は台帳（ledger）で見る。実行環境は EC2（r6a.large、ap-northeast-1a）で、AWS リソースは us-west-2。シーダと自前ワーカーの API 呼び出しにはリージョン間の往復遅延が乗る。試行の間に 90 秒の静止時間を置き、試行後に台帳の読み手が計画の読み手だけかを確かめた（V1 Lambda・V1 Pipe・V2 の最初の 4 試行より後）
+
+### v2-lambda-b-parallel5-rate5-r1
+
+<!-- generated:start run:v2-lambda-b-parallel5-rate5-r1 -->
+- 目的: 投入レートが低い（5 件/秒）と、Lambda 並列でも順序崩れが出にくいかを 3 回で確かめる
+- 条件: 条件 `parallel5-rate5` / 読み手 `lambda-esm` / キュー `sqsrp-v2-roast-std`
+  - 設定値: `{"lots":5,"groups":6,"rate":5,"interleave":true,"idle_before_sec":30,"max_concurrency":5,"batch":10,"note":"Lambda 並列（MaximumConcurrency 5）、投入 5 件/秒","env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"}}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v2-roast-std","queue_visibility_sec":60,"function":"sqsrp-v2-esm","function_timeout_sec":30,"env":{"POISON_ENABLED":"true","PROCESS_DELAY_MS":"0","SPIKE_PROB":"0.03","IDEMPOTENCY":"off","REPORT_BATCH_ITEM_FAILURES":"true","SPIKE_EXTRA_SEC":"20","DELAY_BASE_SEC":"20","POISON_THRESHOLD_C":"300"},"esm":[{"state":"Enabled","batch":10,"max_concurrency":5,"report_batch_item_failures":true}]}`
+- 空き時間: 実測 115512.4 秒（目標 30 秒）
+- 投入: 420 件、要求レート 5/秒、実測 5.01/秒、ロット 5、グループ 6、交互投入 true
+- 観測値: `{"late_messages":0,"lots_out_of_order":0,"regression":0,"invalid":0,"peak_groups":3,"peak_concurrency":3,"throughput_per_sec":5.04}`
+  - 順序: `{"by":"start_ms","messages":420,"lateMessages":0,"lots":30,"lotsOutOfOrder":0,"machinesOutOfOrder":0,"transitions":{"ok":420}}`
+  - 並列度: `{"messages":420,"peakConcurrentProcessing":3,"peakConcurrentGroups":3,"spanSec":83.4,"throughputPerSec":5.04,"endToEndMs":{"p50":97,"p95":177,"max":918}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":420,"sqs_NumberOfMessagesSent":420,"sqsrp-v2-esm_Invocations":419,"sqsrp-v2-esm_Errors":0}`
+<!-- generated:end run:v2-lambda-b-parallel5-rate5-r1 -->
+
+**解釈**: 順序崩れのロット 0/30、遅れて届いた件数 0、同時処理のピーク 3、スループット 5.04 件/秒。計画全体の解釈は上の「まとめ・解釈」を参照。
+
+**残る交絡**: 空き時間は実測 115512 秒。実行環境は EC2（r6a.large、ap-northeast-1a）で、AWS リソースは us-west-2。シーダと自前ワーカーの API 呼び出しにはリージョン間の往復遅延が乗る。
+
+### v2-lambda-b-parallel5-rate5-r2
+
+<!-- generated:start run:v2-lambda-b-parallel5-rate5-r2 -->
+- 目的: 投入レートが低い（5 件/秒）と、Lambda 並列でも順序崩れが出にくいかを 3 回で確かめる
+- 条件: 条件 `parallel5-rate5` / 読み手 `lambda-esm` / キュー `sqsrp-v2-roast-std`
+  - 設定値: `{"lots":5,"groups":6,"rate":5,"interleave":true,"idle_before_sec":30,"max_concurrency":5,"batch":10,"note":"Lambda 並列（MaximumConcurrency 5）、投入 5 件/秒","env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"}}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v2-roast-std","queue_visibility_sec":60,"function":"sqsrp-v2-esm","function_timeout_sec":30,"env":{"POISON_ENABLED":"true","PROCESS_DELAY_MS":"0","SPIKE_PROB":"0.03","IDEMPOTENCY":"off","REPORT_BATCH_ITEM_FAILURES":"true","SPIKE_EXTRA_SEC":"20","DELAY_BASE_SEC":"20","POISON_THRESHOLD_C":"300"},"esm":[{"state":"Enabled","batch":10,"max_concurrency":5,"report_batch_item_failures":true}]}`
+- 空き時間: 実測 1043.1 秒（目標 30 秒）
+- 投入: 420 件、要求レート 5/秒、実測 5/秒、ロット 5、グループ 6、交互投入 true
+- 観測値: `{"late_messages":0,"lots_out_of_order":0,"regression":0,"invalid":0,"peak_groups":3,"peak_concurrency":3,"throughput_per_sec":5.04}`
+  - 順序: `{"by":"start_ms","messages":420,"lateMessages":0,"lots":30,"lotsOutOfOrder":0,"machinesOutOfOrder":0,"transitions":{"ok":420}}`
+  - 並列度: `{"messages":420,"peakConcurrentProcessing":3,"peakConcurrentGroups":3,"spanSec":83.37,"throughputPerSec":5.04,"endToEndMs":{"p50":98,"p95":153,"max":1059}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":420,"sqs_NumberOfMessagesSent":420,"sqsrp-v2-esm_Invocations":419,"sqsrp-v2-esm_Errors":0}`
+<!-- generated:end run:v2-lambda-b-parallel5-rate5-r2 -->
+
+**解釈**: 順序崩れのロット 0/30、遅れて届いた件数 0、同時処理のピーク 3、スループット 5.04 件/秒。計画全体の解釈は上の「まとめ・解釈」を参照。
+
+**残る交絡**: 空き時間は実測 1043 秒。実行環境は EC2（r6a.large、ap-northeast-1a）で、AWS リソースは us-west-2。シーダと自前ワーカーの API 呼び出しにはリージョン間の往復遅延が乗る。
+
+### v2-lambda-b-parallel5-rate5-r3
+
+<!-- generated:start run:v2-lambda-b-parallel5-rate5-r3 -->
+- 目的: 投入レートが低い（5 件/秒）と、Lambda 並列でも順序崩れが出にくいかを 3 回で確かめる
+- 条件: 条件 `parallel5-rate5` / 読み手 `lambda-esm` / キュー `sqsrp-v2-roast-std`
+  - 設定値: `{"lots":5,"groups":6,"rate":5,"interleave":true,"idle_before_sec":30,"max_concurrency":5,"batch":10,"note":"Lambda 並列（MaximumConcurrency 5）、投入 5 件/秒","env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"}}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v2-roast-std","queue_visibility_sec":60,"function":"sqsrp-v2-esm","function_timeout_sec":30,"env":{"POISON_ENABLED":"true","PROCESS_DELAY_MS":"0","SPIKE_PROB":"0.03","IDEMPOTENCY":"off","REPORT_BATCH_ITEM_FAILURES":"true","SPIKE_EXTRA_SEC":"20","DELAY_BASE_SEC":"20","POISON_THRESHOLD_C":"300"},"esm":[{"state":"Enabled","batch":10,"max_concurrency":5,"report_batch_item_failures":true}]}`
+- 空き時間: 実測 1055.7 秒（目標 30 秒）
+- 投入: 420 件、要求レート 5/秒、実測 5.01/秒、ロット 5、グループ 6、交互投入 true
+- 観測値: `{"late_messages":0,"lots_out_of_order":0,"regression":0,"invalid":0,"peak_groups":3,"peak_concurrency":3,"throughput_per_sec":5.04}`
+  - 順序: `{"by":"start_ms","messages":420,"lateMessages":0,"lots":30,"lotsOutOfOrder":0,"machinesOutOfOrder":0,"transitions":{"ok":420}}`
+  - 並列度: `{"messages":420,"peakConcurrentProcessing":3,"peakConcurrentGroups":3,"spanSec":83.4,"throughputPerSec":5.04,"endToEndMs":{"p50":97,"p95":181,"max":922}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":420,"sqs_NumberOfMessagesSent":420,"sqsrp-v2-esm_Invocations":418,"sqsrp-v2-esm_Errors":0}`
+<!-- generated:end run:v2-lambda-b-parallel5-rate5-r3 -->
+
+**解釈**: 順序崩れのロット 0/30、遅れて届いた件数 0、同時処理のピーク 3、スループット 5.04 件/秒。計画全体の解釈は上の「まとめ・解釈」を参照。
+
+**残る交絡**: 空き時間は実測 1056 秒。実行環境は EC2（r6a.large、ap-northeast-1a）で、AWS リソースは us-west-2。シーダと自前ワーカーの API 呼び出しにはリージョン間の往復遅延が乗る。

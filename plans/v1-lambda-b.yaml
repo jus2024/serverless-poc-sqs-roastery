@@ -1,0 +1,21 @@
+# Additional run A: v1-lambda redone with a wait after the visibility change (SetQueueAttributes takes up to ~60 s
+# to apply; in v1-lambda-vis360-idem-off-r2 an early message was still received with the previous 30 s).
+# Run with scripts/run-additional.sh (it waits VIS_SETTLE_SEC between configure and seed).
+plan: v1-lambda-b
+purpose: 可視性の変更が反映されるのを待ってから流し、可視性 360 秒で二重処理が 0 になるかを確かめる（可視性 30 秒と交互）
+scenario: v1
+reader: lambda-esm
+fn: sqsrp-v1-esm
+queue: sqsrp-v1-inspect
+common:
+  count: 200
+  rate: 5
+  timeout: 60
+  idle_before_sec: 60
+  env: { DELAY_BASE_SEC: "20", SPIKE_EXTRA_SEC: "20", SPIKE_PROB: "0.03", IDEMPOTENCY: "off" }
+conditions:
+  vis30-idem-off: { visibility: 30 }
+  vis360-idem-off: { visibility: 360 }
+repeat: 3
+drain: { until: empty, timeout_sec: 900, settle_sec: 10 }
+limits: { max_total_messages: 1200, max_total_minutes: 600 }
