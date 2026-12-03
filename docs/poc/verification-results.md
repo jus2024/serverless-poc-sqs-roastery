@@ -1564,9 +1564,9 @@
 | nodlq | 3 | 16 [16, 16] | 129 [129, 129] | 3 回以上 |
 <!-- generated:end plan:v4-pipe-nodlq -->
 
-**まとめ・解釈**: ソースキューに DLQ（リドライブポリシー）がないと、毒メッセージ 1 件目（F1-R03#000017）は 300 秒の観測時間に 16 回受信され、ずっとキューに残った。F1-R03 は毒を含む後ろの 26 件が処理されず、2 件目の毒には届かなかった。ほかの焙煎機の 210 件は処理された。SQS ソースの Pipe には Pipe 側の DLQ 設定がない（DeadLetterConfig は DynamoDB・Kinesis ソースだけ）ので、ソースキューに DLQ を付けないと毒が永久に回り続ける。teardown で Pipe を止めてキューを削除（purge）した。
+**まとめ・解釈**: ソースキューに DLQ（リドライブポリシー）がないと、毒メッセージ 1 件目（F1-R03#000017）は Pipe を止めるまでずっとキューに残り、受信され続けた。Lambda のログで受信の時刻を見ると、3 回とも間隔は 29.9〜30.1 秒で、可視性 30 秒のとおりだった（Pipe 側の追加の再試行はない）。集計の受信 16 回は、drain（300 秒）だけでなく、そのあとの collect（メトリクス待ち約 158 秒）の間も Pipe が動いていたため。投入開始から約 7 秒で最初の受信があり、teardown で Pipe を止めるまで 30 秒おきに続いた（r1 では teardown の約 12 秒後にもう 1 回受信があり、計 17 回）。F1-R03 は毒を含む後ろの 26 件が処理されず、2 件目の毒には届かなかった。ほかの焙煎機の 210 件は処理された。SQS ソースの Pipe には Pipe 側の DLQ 設定がない（DeadLetterConfig は DynamoDB・Kinesis ソースだけ）ので、ソースキューに DLQ を付けないと毒が永久に回り続ける。teardown で Pipe を止めてキューを削除（purge）した。
 
-**残る交絡**: drain は 300 秒の固定待ちで、それ以降も回り続けるかは外挿。受信 16 回は可視性 30 秒から計算した 10 回より多く、Pipe 側の再試行の間隔は測っていない。CloudWatch の NumberOfMessagesReceived・Invocations は 1 分〜5 分の集計窓に前後の試行が混ざる（たとえば 200 件の試行で Sent が 600 になる）。試行単位の件数は台帳（ledger）で見る。実行環境は EC2（r6a.large、ap-northeast-1a）で、AWS リソースは us-west-2。シーダと自前ワーカーの API 呼び出しにはリージョン間の往復遅延が乗る
+**残る交絡**: drain は 300 秒の固定待ちで、それより長く回り続けることは、受信の間隔が一定だったことからの外挿。受信の時刻は Lambda のログ（poison_failed）から取った。CloudWatch の NumberOfMessagesReceived・Invocations は 1 分〜5 分の集計窓に前後の試行が混ざる（たとえば 200 件の試行で Sent が 600 になる）。試行単位の件数は台帳（ledger）で見る。実行環境は EC2（r6a.large、ap-northeast-1a）で、AWS リソースは us-west-2。シーダと自前ワーカーの API 呼び出しにはリージョン間の往復遅延が乗る
 
 ### v4-pipe-nodlq-nodlq-r1
 
@@ -2456,7 +2456,7 @@
 | conc2 | 3 | 228.33 [219, 239] | 29.67 [29, 30] | 228.33 [219, 239] | 61.33 [52, 77] | 2 [2, 2] | 2 [2, 2] | 19.87 [18.45, 22.11] | 3 回以上 |
 <!-- generated:end plan:v2-lambda-h -->
 
-**まとめ・解釈**: 追加検証 H。投入 25 件/秒で、設定を 1 つずつ変えた。基本（バッチ 10、MaximumConcurrency 5）は 3 回ともロット 30/30 が崩れた（遅れて届いた件数 134 / 146 / 107）。バッチ 1 にしても 30/30（139 / 168 / 139）、MaximumConcurrency を最小の 2 にしても 30 / 29 / 30（227 / 219 / 239）で、どちらも崩れは減らなかった。同時実行 2 では処理が追いつかず（スループット 18〜22 件/秒、投入から処理終了まで p50 2〜3 秒）、滞留ができて遅れて届いた件数はむしろ増えた。バッチをまとめることや同時実行の本数は主因ではなく、2 本以上で並列に処理する限り 25 件/秒では崩れる。投入 5 件/秒（v2-lambda-b）で崩れなかったのは、同じ焙煎機のメッセージの間隔（6 台を交互に投入するので 5 件/秒で約 1.2 秒、25 件/秒で約 0.24 秒）が処理時間より長く、後のメッセージが前を追い越せなかったからと考えられる（仮説、未検証）。
+**まとめ・解釈**: 追加検証 H。投入 25 件/秒で、設定を 1 つずつ変えた。基本（バッチ 10、MaximumConcurrency 5）は 3 回ともロット 30/30 が崩れた（遅れて届いた件数 134 / 146 / 107）。バッチ 1 にしても 30/30（139 / 168 / 139）、MaximumConcurrency を最小の 2 にしても 30 / 29 / 30（227 / 219 / 239）で、どちらも崩れは減らなかった。同時実行 2 では処理が追いつかず（スループット 18〜22 件/秒、投入から処理終了まで p50 2〜3 秒）、滞留ができて遅れて届いた件数はむしろ増えた。バッチをまとめることや同時実行の本数は主因ではなく、2 本以上で並列に処理する限り 25 件/秒では崩れる。投入 5 件/秒（v2-lambda-b）で崩れなかったのは、同じ焙煎機のメッセージの間隔（6 台を交互に投入するので 5 件/秒で約 1.2 秒、25 件/秒で約 0.24 秒）が処理時間より長く、後のメッセージが前を追い越せなかったからと考えられる。追加検証 I（v2-lambda-i）で、5 件/秒のまま焙煎機を 1 台にして間隔を 0.2 秒に縮めると 3 回とも 30/30 が崩れ、この説明を支持した。
 
 **残る交絡**: 基本条件は v2-lambda と同じ設定で、別の日にも同じ結果になった。CloudWatch の NumberOfMessagesReceived・Invocations は 1 分〜5 分の集計窓に前後の試行が混ざる（たとえば 200 件の試行で Sent が 600 になる）。試行単位の件数は台帳（ledger）で見る。実行環境は EC2（r6a.large、ap-northeast-1a）で、AWS リソースは us-west-2。シーダと自前ワーカーの API 呼び出しにはリージョン間の往復遅延が乗る。試行の間に 90 秒の静止時間を置き、試行後に台帳の読み手が計画の読み手だけかを確かめた（V1 Lambda・V1 Pipe・V2 の最初の 4 試行より後）
 
@@ -2687,3 +2687,74 @@
 **解釈**: DLQ 9 件（中身: F1-R03 seq 17 TEMP 9999 (poison)、F1-R03 seq 18 TEMP 159、F1-R03 seq 32 TEMP 9999 (poison)、F1-R03 seq 33 TEMP 162、F1-R03 seq 34 FIRST_CRACK 196、F1-R03 seq 35 TEMP 168、F1-R03 seq 36 TEMP 171、F1-R03 seq 37 TEMP 174、F1-R03 seq 38 SECOND_CRACK 224）。原因を直してリドライブした後、DLQ とキューは空、台帳は 252 件、順序崩れのロット 2、遅れて届いた件数 9。計画全体の解釈は上の「まとめ・解釈」を参照。
 
 **残る交絡**: 空き時間は実測 181 秒。実行環境は EC2（r6a.large、ap-northeast-1a）で、AWS リソースは us-west-2。シーダと自前ワーカーの API 呼び出しにはリージョン間の往復遅延が乗る。
+
+## v2-lambda-i
+
+<!-- generated:start plan:v2-lambda-i -->
+条件ごとの集計（v2-lambda-i）
+
+| 条件 | 回数 | late_messages（平均 [最小, 最大]） | lots_out_of_order（平均 [最小, 最大]） | regression（平均 [最小, 最大]） | invalid（平均 [最小, 最大]） | peak_groups（平均 [最小, 最大]） | peak_concurrency（平均 [最小, 最大]） | throughput_per_sec（平均 [最小, 最大]） | 判定 |
+|---|---|---|---|---|---|---|---|---|---|
+| one-machine | 3 | 245.33 [243, 248] | 30 [30, 30] | 241.33 [236, 244] | 58.33 [53, 67] | 1 [1, 1] | 4 [4, 4] | 5.07 [5.07, 5.08] | 3 回以上 |
+<!-- generated:end plan:v2-lambda-i -->
+
+**まとめ・解釈**: 追加検証 I（v2-lambda-b の仮説の確認）。投入 5 件/秒・420 件・Lambda 並列（バッチ 10、MaximumConcurrency 5）はそのままで、焙煎機を 6 台から 1 台（30 ロット）にした。同じ焙煎機のメッセージの間隔は約 1.2 秒から 0.2 秒に縮む。3 回ともロット 30/30 が崩れた（遅れて届いた件数 248 / 245 / 243）。6 台で崩れなかった v2-lambda-b とは焙煎機の台数だけが違い、投入レート・件数・設定は同じ。崩れを決めるのは全体のレートではなく、同じ順序を守りたいメッセージどうしの間隔で、間隔が処理時間（p50 約 120ms）に近いと並列の処理で追い越しが起きる、という仮説を支持する。
+
+**残る交絡**: 焙煎機 1 台では、ロットの数（30）とロットあたりの件数は v2-lambda-b と同じだが、同じ焙煎機の連番が長く続く。同時処理のピークは 4（v2-lambda-b は 3）。CloudWatch の NumberOfMessagesReceived・Invocations は 1 分〜5 分の集計窓に前後の試行が混ざる（たとえば 200 件の試行で Sent が 600 になる）。試行単位の件数は台帳（ledger）で見る。実行環境は EC2（r6a.large、ap-northeast-1a）で、AWS リソースは us-west-2。シーダと自前ワーカーの API 呼び出しにはリージョン間の往復遅延が乗る。試行の間に 90 秒の静止時間を置き、試行後に台帳の読み手が計画の読み手だけかを確かめた（V1 Lambda・V1 Pipe・V2 の最初の 4 試行より後）
+
+### v2-lambda-i-one-machine-r1
+
+<!-- generated:start run:v2-lambda-i-one-machine-r1 -->
+- 目的: 投入 5 件/秒のまま焙煎機を 1 台にして、同じ焙煎機のメッセージの間隔を 1.2 秒から 0.2 秒に縮めると、Lambda 並列で順序が崩れるかを見る（v2-lambda-b の仮説の確認）
+- 条件: 条件 `one-machine` / 読み手 `lambda-esm` / キュー `sqsrp-v2-roast-std`
+  - 設定値: `{"lots":30,"groups":1,"rate":5,"interleave":true,"idle_before_sec":30,"max_concurrency":5,"batch":10,"note":"焙煎機 1 台、投入 5 件/秒（同じ焙煎機の間隔 0.2 秒）","env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"}}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v2-roast-std","queue_visibility_sec":60,"function":"sqsrp-v2-esm","function_timeout_sec":30,"env":{"POISON_ENABLED":"true","PROCESS_DELAY_MS":"0","SPIKE_PROB":"0.03","IDEMPOTENCY":"off","REPORT_BATCH_ITEM_FAILURES":"true","SPIKE_EXTRA_SEC":"20","DELAY_BASE_SEC":"20","POISON_THRESHOLD_C":"300"},"esm":[{"state":"Enabled","batch":10,"max_concurrency":5,"report_batch_item_failures":true}]}`
+- 空き時間: 実測 23016.8 秒（目標 30 秒）
+- 投入: 420 件、要求レート 5/秒、実測 5.05/秒、ロット 30、グループ 1、交互投入 true
+- 観測値: `{"late_messages":248,"lots_out_of_order":30,"regression":244,"invalid":55,"peak_groups":1,"peak_concurrency":4,"throughput_per_sec":5.08}`
+  - 順序: `{"by":"start_ms","messages":420,"lateMessages":248,"lots":30,"lotsOutOfOrder":30,"machinesOutOfOrder":1,"transitions":{"ok":121,"regression":244,"invalid":55}}`
+  - 並列度: `{"messages":420,"peakConcurrentProcessing":4,"peakConcurrentGroups":1,"spanSec":82.74,"throughputPerSec":5.08,"endToEndMs":{"p50":119,"p95":279,"max":1261}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":420,"sqs_NumberOfMessagesSent":420,"sqsrp-v2-esm_Invocations":336,"sqsrp-v2-esm_Errors":0}`
+<!-- generated:end run:v2-lambda-i-one-machine-r1 -->
+
+**解釈**: 順序崩れのロット 30/30、遅れて届いた件数 248、同時処理のピーク 4、スループット 5.08 件/秒。計画全体の解釈は上の「まとめ・解釈」を参照。
+
+**残る交絡**: 空き時間は実測 23017 秒。実行環境は EC2（r6a.large、ap-northeast-1a）で、AWS リソースは us-west-2。シーダと自前ワーカーの API 呼び出しにはリージョン間の往復遅延が乗る。
+
+### v2-lambda-i-one-machine-r2
+
+<!-- generated:start run:v2-lambda-i-one-machine-r2 -->
+- 目的: 投入 5 件/秒のまま焙煎機を 1 台にして、同じ焙煎機のメッセージの間隔を 1.2 秒から 0.2 秒に縮めると、Lambda 並列で順序が崩れるかを見る（v2-lambda-b の仮説の確認）
+- 条件: 条件 `one-machine` / 読み手 `lambda-esm` / キュー `sqsrp-v2-roast-std`
+  - 設定値: `{"lots":30,"groups":1,"rate":5,"interleave":true,"idle_before_sec":30,"max_concurrency":5,"batch":10,"note":"焙煎機 1 台、投入 5 件/秒（同じ焙煎機の間隔 0.2 秒）","env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"}}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v2-roast-std","queue_visibility_sec":60,"function":"sqsrp-v2-esm","function_timeout_sec":30,"env":{"POISON_ENABLED":"true","PROCESS_DELAY_MS":"0","SPIKE_PROB":"0.03","IDEMPOTENCY":"off","REPORT_BATCH_ITEM_FAILURES":"true","SPIKE_EXTRA_SEC":"20","DELAY_BASE_SEC":"20","POISON_THRESHOLD_C":"300"},"esm":[{"state":"Enabled","batch":10,"max_concurrency":5,"report_batch_item_failures":true}]}`
+- 空き時間: 実測 308.1 秒（目標 30 秒）
+- 投入: 420 件、要求レート 5/秒、実測 5.05/秒、ロット 30、グループ 1、交互投入 true
+- 観測値: `{"late_messages":245,"lots_out_of_order":30,"regression":236,"invalid":67,"peak_groups":1,"peak_concurrency":4,"throughput_per_sec":5.07}`
+  - 順序: `{"by":"start_ms","messages":420,"lateMessages":245,"lots":30,"lotsOutOfOrder":30,"machinesOutOfOrder":1,"transitions":{"ok":117,"regression":236,"invalid":67}}`
+  - 並列度: `{"messages":420,"peakConcurrentProcessing":4,"peakConcurrentGroups":1,"spanSec":82.81,"throughputPerSec":5.07,"endToEndMs":{"p50":126,"p95":288,"max":1068}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":420,"sqs_NumberOfMessagesSent":420,"sqsrp-v2-esm_Invocations":323,"sqsrp-v2-esm_Errors":0}`
+<!-- generated:end run:v2-lambda-i-one-machine-r2 -->
+
+**解釈**: 順序崩れのロット 30/30、遅れて届いた件数 245、同時処理のピーク 4、スループット 5.07 件/秒。計画全体の解釈は上の「まとめ・解釈」を参照。
+
+**残る交絡**: 空き時間は実測 308 秒。実行環境は EC2（r6a.large、ap-northeast-1a）で、AWS リソースは us-west-2。シーダと自前ワーカーの API 呼び出しにはリージョン間の往復遅延が乗る。
+
+### v2-lambda-i-one-machine-r3
+
+<!-- generated:start run:v2-lambda-i-one-machine-r3 -->
+- 目的: 投入 5 件/秒のまま焙煎機を 1 台にして、同じ焙煎機のメッセージの間隔を 1.2 秒から 0.2 秒に縮めると、Lambda 並列で順序が崩れるかを見る（v2-lambda-b の仮説の確認）
+- 条件: 条件 `one-machine` / 読み手 `lambda-esm` / キュー `sqsrp-v2-roast-std`
+  - 設定値: `{"lots":30,"groups":1,"rate":5,"interleave":true,"idle_before_sec":30,"max_concurrency":5,"batch":10,"note":"焙煎機 1 台、投入 5 件/秒（同じ焙煎機の間隔 0.2 秒）","env":{"DELAY_BASE_SEC":"20","SPIKE_PROB":"0.03","SPIKE_EXTRA_SEC":"20","IDEMPOTENCY":"off","PROCESS_DELAY_MS":"0","POISON_ENABLED":"true","POISON_THRESHOLD_C":"300"}}`
+  - 実機の設定（実測）: `{"queue":"sqsrp-v2-roast-std","queue_visibility_sec":60,"function":"sqsrp-v2-esm","function_timeout_sec":30,"env":{"POISON_ENABLED":"true","PROCESS_DELAY_MS":"0","SPIKE_PROB":"0.03","IDEMPOTENCY":"off","REPORT_BATCH_ITEM_FAILURES":"true","SPIKE_EXTRA_SEC":"20","DELAY_BASE_SEC":"20","POISON_THRESHOLD_C":"300"},"esm":[{"state":"Enabled","batch":10,"max_concurrency":5,"report_batch_item_failures":true}]}`
+- 空き時間: 実測 290.1 秒（目標 30 秒）
+- 投入: 420 件、要求レート 5/秒、実測 5.05/秒、ロット 30、グループ 1、交互投入 true
+- 観測値: `{"late_messages":243,"lots_out_of_order":30,"regression":244,"invalid":53,"peak_groups":1,"peak_concurrency":4,"throughput_per_sec":5.07}`
+  - 順序: `{"by":"start_ms","messages":420,"lateMessages":243,"lots":30,"lotsOutOfOrder":30,"machinesOutOfOrder":1,"transitions":{"regression":244,"invalid":53,"ok":123}}`
+  - 並列度: `{"messages":420,"peakConcurrentProcessing":4,"peakConcurrentGroups":1,"spanSec":82.82,"throughputPerSec":5.07,"endToEndMs":{"p50":118,"p95":321,"max":1141}}`
+  - CloudWatch: `{"sqs_NumberOfMessagesReceived":420,"sqs_NumberOfMessagesSent":420,"sqsrp-v2-esm_Invocations":334,"sqsrp-v2-esm_Errors":0}`
+<!-- generated:end run:v2-lambda-i-one-machine-r3 -->
+
+**解釈**: 順序崩れのロット 30/30、遅れて届いた件数 243、同時処理のピーク 4、スループット 5.07 件/秒。計画全体の解釈は上の「まとめ・解釈」を参照。
+
+**残る交絡**: 空き時間は実測 290 秒。実行環境は EC2（r6a.large、ap-northeast-1a）で、AWS リソースは us-west-2。シーダと自前ワーカーの API 呼び出しにはリージョン間の往復遅延が乗る。

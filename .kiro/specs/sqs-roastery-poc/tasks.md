@@ -152,6 +152,9 @@
   - G `v2-self-b` r2・r3（投入 1 件/秒、投入後に起動）と `v2-self-c` r4（投入前に起動）を交互に。レートをそろえて滞留の有無だけを比べる。
   - H `v2-lambda-h`（25 件/秒: 基本 / バッチ 1 / MaximumConcurrency 2）× 3 回。
   - E `v4-redrive` redrive r2・r3、F redrive-off r1（報告なし）。`scripts/redrive-trial.sh` で段階実行。
+- [x] 6.11 仮説の確認
+  - I `v2-lambda-i`（5 件/秒、焙煎機 1 台）× 3 回。同じ焙煎機のメッセージの間隔が順序崩れを決めるかを確認。
+  - V4 Pipe（DLQ なし）の受信 16 回: 既存 3 回分の Lambda ログから受信間隔を算出（新しい試行なし）。
 
 **確認ポイント 5**: 各検証の結果と解釈をレビュー。
 
