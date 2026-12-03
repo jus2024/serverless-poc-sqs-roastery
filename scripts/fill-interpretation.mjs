@@ -118,6 +118,10 @@ const plan = {
     "追加検証 D。Lambda 並列（MaximumConcurrency 5、バッチ 10）で投入を 5 件/秒にすると、3 回とも順序崩れは 0（ロット 0/30）だった。同時処理のピークは 3 本、投入から処理終了まで p50 約 97ms で、滞留はない。予備実験（cal-v2-calibrate2、1 回）と同じ結果を 3 回で確かめた。v2-lambda（25 件/秒で 28〜30/30 が崩れた）との違いはレートだけ。",
     `レートを上げると、同時処理の本数（3 → 5）と、バッチに複数のメッセージが入ること、わずかな滞留の 3 つが同時に変わるので、崩れの原因をどれか 1 つには絞れない。${CW}。${EC2}。${QUIET}`,
   ],
+  "v2-lambda-h": [
+    "追加検証 H。投入 25 件/秒で、設定を 1 つずつ変えた。基本（バッチ 10、MaximumConcurrency 5）は 3 回ともロット 30/30 が崩れた（遅れて届いた件数 134 / 146 / 107）。バッチ 1 にしても 30/30（139 / 168 / 139）、MaximumConcurrency を最小の 2 にしても 30 / 29 / 30（227 / 219 / 239）で、どちらも崩れは減らなかった。同時実行 2 では処理が追いつかず（スループット 18〜22 件/秒、投入から処理終了まで p50 2〜3 秒）、滞留ができて遅れて届いた件数はむしろ増えた。バッチをまとめることや同時実行の本数は主因ではなく、2 本以上で並列に処理する限り 25 件/秒では崩れる。投入 5 件/秒（v2-lambda-b）で崩れなかったのは、同じ焙煎機のメッセージの間隔（6 台を交互に投入するので 5 件/秒で約 1.2 秒、25 件/秒で約 0.24 秒）が処理時間より長く、後のメッセージが前を追い越せなかったからと考えられる（仮説、未検証）。",
+    `基本条件は v2-lambda と同じ設定で、別の日にも同じ結果になった。${CW}。${EC2}。${QUIET}`,
+  ],
   "v4-pipe-srcdlq": [
     "ソースキューに DLQ（maxReceiveCount 5）があると、Pipe でも毒 2 件が 5 回受信されて DLQ に移り、F1-R03 は約 150 秒止まったあとに流れ出した。DLQ は 3 回とも 9 件で、Lambda ESM の FIFO・報告ありと同じだった。Pipe を使う場合も、DLQ はソースキューのリドライブポリシーで付ける。",
     `ソースキューは v4-fifo と同じ sqsrp-v3-roast.fifo を使い、読み手だけを Pipe に変えた。${CW}。${EC2}`,
@@ -136,6 +140,9 @@ function runText(id) {
   if (j.v1) {
     const sp = SPIKES[base]?.[rep - 1];
     parts.push(`spike（処理 30 秒超）${sp ?? "-"} 件、二重記録 ${j.v1.duplicateRecords} 件、欠落 ${j.v1.missing} 件。`);
+  } else if (j.v4 && j.redrive) {
+    const r = j.redrive;
+    parts.push(`DLQ ${j.v4.dlqDepth} 件（中身: ${r.dlq_messages.join("、")}${r.dlq_peek_note ? "。DLQ は FIFO なので、最初の受信でグループがロックされ、13 件中 10 件しか見られなかった" : ""}）。原因を直してリドライブした後、DLQ とキューは空、台帳は ${r.ledger_records_after} 件、順序崩れのロット ${r.order_after.lotsOutOfOrder}、遅れて届いた件数 ${r.order_after.lateMessages}。`);
   } else if (j.v4) {
     const att = Object.values(j.v4.attemptsPerKey ?? {}).join(" / ");
     const b = j.v4.blockedMs?.["F1-R03"];

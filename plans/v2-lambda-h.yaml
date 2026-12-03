@@ -1,0 +1,16 @@
+# Additional run H: what makes Lambda reorder at 25 msg/s. Base (batch 10, MaximumConcurrency 5) vs. batch 1 vs.
+# MaximumConcurrency 2 (the minimum), each changing one setting.
+plan: v2-lambda-h
+purpose: 投入 25 件/秒で Lambda 並列の順序崩れが、バッチサイズと同時実行数のどちらで変わるかを見る
+scenario: v2
+reader: lambda-esm
+fn: sqsrp-v2-esm
+queue: sqsrp-v2-roast-std
+common: { lots: 5, groups: 6, rate: 25, interleave: true, idle_before_sec: 30, max_concurrency: 5, batch: 10 }
+conditions:
+  base: { note: バッチ 10、MaximumConcurrency 5（v2-lambda と同じ） }
+  batch1: { batch: 1, note: バッチ 1、MaximumConcurrency 5 }
+  conc2: { max_concurrency: 2, note: バッチ 10、MaximumConcurrency 2（最小値） }
+repeat: 3
+drain: { until: empty, timeout_sec: 600, settle_sec: 10 }
+limits: { max_total_messages: 3780, max_total_minutes: 600 }

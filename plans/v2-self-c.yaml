@@ -9,6 +9,6 @@ queue: sqsrp-v2-roast-std
 common: { lots: 5, groups: 6, rate: 1, interleave: true, idle_before_sec: 30, parallel: 1, batch: 1, worker_visibility: 60 }
 conditions:
   self1-rate1: { note: 自前ワーカー 1 本、投入 1 件/秒 }
-repeat: 3
+repeat: 4  # r4 added (run G) to interleave with v2-self-b r2/r3
 drain: { until: empty, timeout_sec: 900, settle_sec: 10 }
 limits: { max_total_messages: 1260, max_total_minutes: 600 }
