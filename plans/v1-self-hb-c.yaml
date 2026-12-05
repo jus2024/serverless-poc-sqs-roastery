@@ -1,0 +1,22 @@
+# Run with LIVE_WORKERS=1: the self workers start before seeding and run while messages arrive (no pre-filled queue).
+# Same settings as v1-self-hb-b.yaml, which ran with the workers starting after seeding (queue full at start).
+# Additional run B: self workers that keep up with the input (10 workers x ~0.43 msg/s capacity vs 0.3 msg/s in),
+# with more spikes (SPIKE_PROB 0.15) so fixed 30 s and heartbeat can be compared. Paired with the other v1-self*-b plan.
+plan: v1-self-hb-c
+purpose: （ワーカーを投入前に起動）処理が投入に追いつく状態（滞留なし）で、自前ワーカーのハートビート（10 秒ごとに可視性を延長）が二重処理を起こすかを見る
+scenario: v1
+reader: self-worker-heartbeat
+queue: sqsrp-v1-inspect
+common:
+  count: 100
+  rate: 0.3
+  visibility: 30
+  idle_before_sec: 60
+  parallel: 10
+  batch: 1
+  env: { DELAY_BASE_SEC: "20", SPIKE_EXTRA_SEC: "20", SPIKE_PROB: "0.15", IDEMPOTENCY: "off" }
+conditions:
+  heartbeat10: { heartbeat: 10, note: 可視性 30 秒、10 秒ごとに延長 }
+repeat: 3
+drain: { until: empty, timeout_sec: 900, settle_sec: 10 }
+limits: { max_total_messages: 300, max_total_minutes: 600 }

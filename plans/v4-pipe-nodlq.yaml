@@ -1,0 +1,14 @@
+# V4 (Pipe, FIFO source without a redrive policy): the poison has nowhere to go. Fixed drain, then teardown stops the pipe and purges.
+plan: v4-pipe-nodlq
+purpose: SQS ソースの Pipe で、ソースキューに DLQ がないと毒メッセージがソースで回り続け、同じ焙煎機の後続が止まり続けるかを見る
+scenario: v4
+reader: pipe
+fn: sqsrp-v4-pipe
+pipe: sqsrp-v4-pipe-nodlq
+queue: sqsrp-v4-pipe-nodlq.fifo
+common: { lots: 3, groups: 6, rate: 20, interleave: true, idle_before_sec: 30, poison_machine: F1-R03, poison_rate: 0.1, visibility: 30, env: { PROCESS_DELAY_MS: "50" } }
+conditions:
+  nodlq: { note: ソースに DLQ なし }
+repeat: 3
+drain: { until: fixed, fixed_sec: 300, timeout_sec: 400, settle_sec: 20 }
+limits: { max_total_messages: 900, max_total_minutes: 60 }

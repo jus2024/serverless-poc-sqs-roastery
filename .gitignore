@@ -9,3 +9,4 @@ cdk.context.json
 coverage/
 .DS_Store
 docs/poc/data/*.state.json
+logs/

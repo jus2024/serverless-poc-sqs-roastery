@@ -1,0 +1,19 @@
+# V1 (self worker, heartbeat): visibility 30 s extended every 10 s while processing, 10 workers. Paired with v1-self.yaml.
+plan: v1-self-hb
+purpose: 自前ワーカーで処理中に可視性を延長（ハートビート）すると、処理が 30 秒を超えても二重処理を防げるかを見る
+scenario: v1
+reader: self-worker-heartbeat
+queue: sqsrp-v1-inspect
+common:
+  count: 100
+  rate: 5
+  visibility: 30
+  idle_before_sec: 60
+  parallel: 10
+  batch: 1
+  env: { DELAY_BASE_SEC: "20", SPIKE_EXTRA_SEC: "20", SPIKE_PROB: "0.03", IDEMPOTENCY: "off" }
+conditions:
+  heartbeat10: { heartbeat: 10, note: 可視性 30 秒、10 秒ごとに延長 }
+repeat: 3
+drain: { until: empty, timeout_sec: 900, settle_sec: 10 }
+limits: { max_total_messages: 300, max_total_minutes: 60 }

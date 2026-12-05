@@ -1,0 +1,130 @@
+{
+  "run_id": "v2-lambda-parallel5-r2",
+  "scenario": "v2",
+  "queue": "sqsrp-v2-roast-std",
+  "reader": "lambda-esm",
+  "sent": 420,
+  "idle_ms": 940099,
+  "rate_requested": 25,
+  "rate_actual": 25.26,
+  "note": "v2-lambda/parallel5",
+  "lots": 5,
+  "groups": 6,
+  "interleave": true,
+  "ledger_records": 420,
+  "readers_seen": [
+    "lambda-esm"
+  ],
+  "idempotency_seen": [
+    "off"
+  ],
+  "order": {
+    "by": "start_ms",
+    "messages": 420,
+    "lateMessages": 148,
+    "lots": 30,
+    "lotsOutOfOrder": 30,
+    "machinesOutOfOrder": 6,
+    "transitions": {
+      "regression": 147,
+      "invalid": 75,
+      "ok": 198
+    }
+  },
+  "parallelism": {
+    "messages": 420,
+    "peakConcurrentProcessing": 5,
+    "peakConcurrentGroups": 4,
+    "spanSec": 16.33,
+    "throughputPerSec": 25.72,
+    "endToEndMs": {
+      "p50": 228,
+      "p95": 1270,
+      "max": 2258
+    }
+  },
+  "duplicates": 0,
+  "metrics": {
+    "sqs_NumberOfMessagesReceived": 420,
+    "sqs_NumberOfMessagesSent": 420,
+    "sqsrp-v2-esm_Invocations": 154,
+    "sqsrp-v2-esm_Errors": 0
+  },
+  "metrics_note": "CloudWatch metrics lag 1-3 minutes; re-run if the run just finished. Function metrics include any other run in the same window.",
+  "plan": "v2-lambda",
+  "condition": "parallel5",
+  "rep": 2,
+  "purpose": "Lambda の並列処理（MaximumConcurrency 5）で、焙煎機ごとの順序がどれだけ崩れるかを見る（自前ワーカー 1 本との比較）",
+  "reader_kind": "lambda-esm",
+  "conditions": {
+    "lots": 5,
+    "groups": 6,
+    "rate": 25,
+    "interleave": true,
+    "idle_before_sec": 30,
+    "max_concurrency": 5,
+    "batch": 10,
+    "note": "Lambda 並列（MaximumConcurrency 5）",
+    "env": {
+      "DELAY_BASE_SEC": "20",
+      "SPIKE_PROB": "0.03",
+      "SPIKE_EXTRA_SEC": "20",
+      "IDEMPOTENCY": "off",
+      "PROCESS_DELAY_MS": "0",
+      "POISON_ENABLED": "true",
+      "POISON_THRESHOLD_C": "300"
+    }
+  },
+  "configuration": {
+    "queue": "sqsrp-v2-roast-std",
+    "queue_visibility_sec": 60,
+    "function": "sqsrp-v2-esm",
+    "function_timeout_sec": 30,
+    "env": {
+      "POISON_ENABLED": "true",
+      "PROCESS_DELAY_MS": "0",
+      "SPIKE_PROB": "0.03",
+      "IDEMPOTENCY": "off",
+      "REPORT_BATCH_ITEM_FAILURES": "true",
+      "SPIKE_EXTRA_SEC": "20",
+      "DELAY_BASE_SEC": "20",
+      "POISON_THRESHOLD_C": "300"
+    },
+    "esm": [
+      {
+        "state": "Enabled",
+        "batch": 10,
+        "max_concurrency": 5,
+        "report_batch_item_failures": true
+      }
+    ]
+  },
+  "idle_target_sec": 30,
+  "phases": {
+    "preflight": {
+      "start": 1796186848226,
+      "end": 1796186851824
+    },
+    "configure": {
+      "start": 1796186851824,
+      "end": 1796186869782
+    },
+    "idle": {
+      "start": 1796186869782,
+      "end": 1796186870100
+    },
+    "seed": {
+      "start": 1796186870100,
+      "end": 1796186888930
+    },
+    "drain": {
+      "start": 1796186888931,
+      "end": 1796186901514
+    }
+  },
+  "drain": {
+    "until": "empty",
+    "timeout_sec": 300,
+    "settle_sec": 10
+  }
+}

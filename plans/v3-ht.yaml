@@ -1,0 +1,15 @@
+# V3 (FIFO, high throughput on): same conditions as v3-std.yaml on the high-throughput FIFO queue.
+plan: v3-ht
+purpose: FIFO キューで、メッセージグループ数を増やすと並列度とスループットが上がり、グループ内の順序は保たれるかを見る（高スループットモードあり）
+scenario: v3
+reader: lambda-esm
+fn: sqsrp-fifo-esm
+queue: sqsrp-v3-roast-ht.fifo
+common: { rate: 50, interleave: true, idle_before_sec: 30, batch: 10, env: { PROCESS_DELAY_MS: "100" } }
+conditions:
+  g1: { groups: 1, lots: 36 }
+  g6: { groups: 6, lots: 6 }
+  g12: { groups: 12, lots: 3 }
+repeat: 3
+drain: { until: empty, timeout_sec: 600, settle_sec: 10 }
+limits: { max_total_messages: 4600, max_total_minutes: 120 }

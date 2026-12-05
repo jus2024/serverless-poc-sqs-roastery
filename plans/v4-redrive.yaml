@@ -1,0 +1,18 @@
+# V4 redrive: same as v4-fifo, but the DLQ is kept after drain. The DLQ contents are peeked, then POISON_ENABLED=false
+# ("fixed") and `ops redrive` moves the DLQ back to the source. Run with scripts/redrive-trial.sh (phase by phase).
+# redrive: report on (r1 first round; r2/r3 run E). redrive-off: report off (run F, to see the 13-message DLQ).
+plan: v4-redrive
+purpose: FIFO キューの DLQ に移ったメッセージを、毒の原因を直した（POISON_ENABLED=false）あとにリドライブで元のキューへ戻し、処理しきれるかと順序を見る
+scenario: v4
+reader: lambda-esm
+fn: sqsrp-fifo-esm
+queue: sqsrp-v3-roast.fifo
+dlq: sqsrp-v3-roast-dlq.fifo
+common: { lots: 3, groups: 6, rate: 20, interleave: true, idle_before_sec: 30, batch: 10, poison_machine: F1-R03, poison_rate: 0.1, visibility: 30, report: true, env: { PROCESS_DELAY_MS: "50" } }
+conditions:
+  redrive: { note: 報告あり。drain 後に POISON_ENABLED=false にしてリドライブ }
+  redrive-off: { report: false, note: 報告なし。drain 後に DLQ の中身を見て、POISON_ENABLED=false にしてリドライブ }
+repeat: 3
+order: sequential
+drain: { until: empty, timeout_sec: 900, settle_sec: 20 }
+limits: { max_total_messages: 1600, max_total_minutes: 600 }

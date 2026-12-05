@@ -1,0 +1,98 @@
+{
+  "run_id": "v1-self-hb-heartbeat10-r2",
+  "scenario": "v1",
+  "queue": "sqsrp-v1-inspect",
+  "reader": "self-worker-heartbeat",
+  "sent": 100,
+  "idle_ms": 1601841,
+  "rate_requested": 5,
+  "rate_actual": 5.02,
+  "note": "v1-self-hb/heartbeat10",
+  "lots": 3,
+  "groups": 6,
+  "interleave": false,
+  "ledger_records": 100,
+  "readers_seen": [
+    "self-worker-heartbeat"
+  ],
+  "idempotency_seen": [
+    "off"
+  ],
+  "v1": {
+    "sent": 100,
+    "ledgerRecords": 100,
+    "distinctKeys": 100,
+    "duplicateRecords": 0,
+    "missing": 0,
+    "keysProcessedMoreThanOnce": 0,
+    "receiveCountDistribution": {
+      "1": 100
+    },
+    "durationMs": {
+      "p50": 20006,
+      "p95": 20009,
+      "max": 40009
+    }
+  },
+  "metrics": {
+    "sqs_NumberOfMessagesReceived": 100,
+    "sqs_NumberOfMessagesSent": 100
+  },
+  "metrics_note": "CloudWatch metrics lag 1-3 minutes; re-run if the run just finished. Function metrics include any other run in the same window.",
+  "plan": "v1-self-hb",
+  "condition": "heartbeat10",
+  "rep": 2,
+  "purpose": "自前ワーカーで処理中に可視性を延長（ハートビート）すると、処理が 30 秒を超えても二重処理を防げるかを見る",
+  "reader_kind": "self-worker-heartbeat",
+  "conditions": {
+    "count": 100,
+    "rate": 5,
+    "visibility": 30,
+    "idle_before_sec": 60,
+    "parallel": 10,
+    "batch": 1,
+    "env": {
+      "DELAY_BASE_SEC": "20",
+      "SPIKE_PROB": "0.03",
+      "SPIKE_EXTRA_SEC": "20",
+      "IDEMPOTENCY": "off",
+      "PROCESS_DELAY_MS": "0",
+      "POISON_ENABLED": "true",
+      "POISON_THRESHOLD_C": "300"
+    },
+    "heartbeat": 10,
+    "note": "可視性 30 秒、10 秒ごとに延長"
+  },
+  "configuration": {
+    "queue": "sqsrp-v1-inspect",
+    "queue_visibility_sec": 30
+  },
+  "idle_target_sec": 60,
+  "phases": {
+    "preflight": {
+      "start": 1796140965661,
+      "end": 1796140969238
+    },
+    "configure": {
+      "start": 1796140969239,
+      "end": 1796140970907
+    },
+    "idle": {
+      "start": 1796140970907,
+      "end": 1796140971230
+    },
+    "seed": {
+      "start": 1796140971230,
+      "end": 1796140993205
+    },
+    "drain": {
+      "start": 1796140993205,
+      "end": 1796141249574
+    }
+  },
+  "drain": {
+    "until": "empty",
+    "timeout_sec": 900,
+    "settle_sec": 10
+  }
+}

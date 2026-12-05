@@ -1,0 +1,123 @@
+{
+  "run_id": "v2-self-b-self1-rate1-r2",
+  "scenario": "v2",
+  "queue": "sqsrp-v2-roast-std",
+  "reader": "self-worker",
+  "sent": 420,
+  "idle_ms": 3679990,
+  "rate_requested": 1,
+  "rate_actual": 1,
+  "note": "v2-self-b/self1-rate1",
+  "lots": 5,
+  "groups": 6,
+  "interleave": true,
+  "ledger_records": 420,
+  "readers_seen": [
+    "self-worker"
+  ],
+  "idempotency_seen": [
+    "off"
+  ],
+  "order": {
+    "by": "receive_order",
+    "messages": 420,
+    "lateMessages": 302,
+    "lots": 30,
+    "lotsOutOfOrder": 30,
+    "machinesOutOfOrder": 6,
+    "transitions": {
+      "ok": 63,
+      "regression": 302,
+      "invalid": 55
+    }
+  },
+  "order_by_start_ms": {
+    "by": "start_ms",
+    "messages": 420,
+    "lateMessages": 302,
+    "lots": 30,
+    "lotsOutOfOrder": 30,
+    "machinesOutOfOrder": 6,
+    "transitions": {
+      "ok": 63,
+      "regression": 302,
+      "invalid": 55
+    }
+  },
+  "parallelism": {
+    "messages": 420,
+    "peakConcurrentProcessing": 1,
+    "peakConcurrentGroups": 1,
+    "spanSec": 248.85,
+    "throughputPerSec": 1.69,
+    "endToEndMs": {
+      "p50": 334512,
+      "p95": 420151,
+      "max": 430166
+    }
+  },
+  "duplicates": 0,
+  "metrics": {
+    "sqs_NumberOfMessagesReceived": 420,
+    "sqs_NumberOfMessagesSent": 420
+  },
+  "metrics_note": "CloudWatch metrics lag 1-3 minutes; re-run if the run just finished. Function metrics include any other run in the same window.",
+  "plan": "v2-self-b",
+  "condition": "self1-rate1",
+  "rep": 2,
+  "purpose": "投入 1 件/秒・ワーカーは投入後に起動（開始時に 420 件滞留）で、標準キュー自体が順序を崩すかを自前ワーカー 1 本で見る",
+  "reader_kind": "self-worker",
+  "conditions": {
+    "lots": 5,
+    "groups": 6,
+    "rate": 1,
+    "interleave": true,
+    "idle_before_sec": 30,
+    "parallel": 1,
+    "batch": 1,
+    "worker_visibility": 60,
+    "note": "自前ワーカー 1 本、投入 1 件/秒",
+    "env": {
+      "DELAY_BASE_SEC": "20",
+      "SPIKE_PROB": "0.03",
+      "SPIKE_EXTRA_SEC": "20",
+      "IDEMPOTENCY": "off",
+      "PROCESS_DELAY_MS": "0",
+      "POISON_ENABLED": "true",
+      "POISON_THRESHOLD_C": "300"
+    }
+  },
+  "configuration": {
+    "queue": "sqsrp-v2-roast-std",
+    "queue_visibility_sec": 60
+  },
+  "idle_target_sec": 30,
+  "phases": {
+    "preflight": {
+      "start": 1796311342957,
+      "end": 1796311346522
+    },
+    "configure": {
+      "start": 1796311346522,
+      "end": 1796311348206
+    },
+    "idle": {
+      "start": 1796311348206,
+      "end": 1796311348526
+    },
+    "seed": {
+      "start": 1796311348527,
+      "end": 1796311770024
+    },
+    "drain": {
+      "start": 1796311770025,
+      "end": 1796312041472
+    }
+  },
+  "drain": {
+    "until": "empty",
+    "timeout_sec": 900,
+    "settle_sec": 10
+  },
+  "workers_started": "after-seed"
+}

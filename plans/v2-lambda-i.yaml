@@ -1,0 +1,14 @@
+# Additional run I: hypothesis check for v2-lambda-b (5 msg/s, 6 machines interleaved -> 0 reorders).
+# Same 5 msg/s and 420 messages, but 1 machine x 30 lots, so messages of the same machine arrive every 0.2 s (not 1.2 s).
+plan: v2-lambda-i
+purpose: 投入 5 件/秒のまま焙煎機を 1 台にして、同じ焙煎機のメッセージの間隔を 1.2 秒から 0.2 秒に縮めると、Lambda 並列で順序が崩れるかを見る（v2-lambda-b の仮説の確認）
+scenario: v2
+reader: lambda-esm
+fn: sqsrp-v2-esm
+queue: sqsrp-v2-roast-std
+common: { lots: 30, groups: 1, rate: 5, interleave: true, idle_before_sec: 30, max_concurrency: 5, batch: 10 }
+conditions:
+  one-machine: { note: 焙煎機 1 台、投入 5 件/秒（同じ焙煎機の間隔 0.2 秒） }
+repeat: 3
+drain: { until: empty, timeout_sec: 300, settle_sec: 10 }
+limits: { max_total_messages: 1260, max_total_minutes: 600 }

@@ -1,0 +1,169 @@
+{
+  "run_id": "v4-redrive-redrive-r2",
+  "scenario": "v4",
+  "queue": "sqsrp-v3-roast.fifo",
+  "reader": "lambda-esm",
+  "sent": 252,
+  "idle_ms": 108311751,
+  "rate_requested": 20,
+  "rate_actual": 20.9,
+  "note": "v4-redrive/redrive",
+  "lots": 3,
+  "groups": 6,
+  "interleave": true,
+  "ledger_records": 243,
+  "readers_seen": [
+    "lambda-esm"
+  ],
+  "idempotency_seen": [
+    "off"
+  ],
+  "order": {
+    "by": "start_ms",
+    "messages": 243,
+    "lateMessages": 0,
+    "lots": 18,
+    "lotsOutOfOrder": 0,
+    "machinesOutOfOrder": 0,
+    "transitions": {
+      "ok": 242,
+      "invalid": 1
+    }
+  },
+  "parallelism": {
+    "messages": 243,
+    "peakConcurrentProcessing": 5,
+    "peakConcurrentGroups": 5,
+    "spanSec": 305.31,
+    "throughputPerSec": 0.8,
+    "endToEndMs": {
+      "p50": 252,
+      "p95": 147872,
+      "max": 294657
+    }
+  },
+  "duplicates": 0,
+  "v4": {
+    "poisonKeys": [
+      "F1-R03#000017",
+      "F1-R03#000032"
+    ],
+    "attemptsPerKey": {
+      "F1-R03#000017": 5,
+      "F1-R03#000032": 5
+    },
+    "maxReceiveCount": {
+      "F1-R03#000017": 5,
+      "F1-R03#000032": 5
+    },
+    "firstPoisonMs": 1796316832060,
+    "lastPoisonMs": 1796317102821,
+    "blockedMs": {
+      "F1-R03": 149987
+    },
+    "othersProcessedDuringPoison": 129,
+    "dlqDepth": 9
+  },
+  "plan": "v4-redrive",
+  "condition": "redrive",
+  "rep": 2,
+  "purpose": "FIFO キューの DLQ に移ったメッセージを、毒の原因を直した（POISON_ENABLED=false）あとにリドライブで元のキューへ戻し、処理しきれるかと順序を見る",
+  "reader_kind": "lambda-esm",
+  "conditions": {
+    "lots": 3,
+    "groups": 6,
+    "rate": 20,
+    "interleave": true,
+    "idle_before_sec": 30,
+    "batch": 10,
+    "poison_machine": "F1-R03",
+    "poison_rate": 0.1,
+    "visibility": 30,
+    "report": true,
+    "env": {
+      "DELAY_BASE_SEC": "20",
+      "SPIKE_PROB": "0.03",
+      "SPIKE_EXTRA_SEC": "20",
+      "IDEMPOTENCY": "off",
+      "PROCESS_DELAY_MS": "50",
+      "POISON_ENABLED": "true",
+      "POISON_THRESHOLD_C": "300"
+    },
+    "note": "報告あり。drain 後に POISON_ENABLED=false にしてリドライブ"
+  },
+  "configuration": {
+    "queue": "sqsrp-v3-roast.fifo",
+    "queue_visibility_sec": 30,
+    "function": "sqsrp-fifo-esm",
+    "function_timeout_sec": 30,
+    "env": {
+      "POISON_ENABLED": "true",
+      "PROCESS_DELAY_MS": "50",
+      "SPIKE_PROB": "0.03",
+      "IDEMPOTENCY": "off",
+      "REPORT_BATCH_ITEM_FAILURES": "true",
+      "SPIKE_EXTRA_SEC": "20",
+      "DELAY_BASE_SEC": "20",
+      "POISON_THRESHOLD_C": "300"
+    },
+    "esm": [
+      {
+        "state": "Enabled",
+        "batch": 10,
+        "max_concurrency": null,
+        "report_batch_item_failures": true
+      }
+    ]
+  },
+  "idle_target_sec": 30,
+  "phases": {
+    "preflight": {
+      "start": 1796316795965,
+      "end": 1796316800394
+    },
+    "configure": {
+      "start": 1796316801741,
+      "end": 1796316822257
+    },
+    "idle": {
+      "start": 1796316823595,
+      "end": 1796316823995
+    },
+    "seed": {
+      "start": 1796316825324,
+      "end": 1796316839509
+    },
+    "drain": {
+      "start": 1796316840871,
+      "end": 1796317163442
+    }
+  },
+  "drain": {
+    "until": "empty",
+    "timeout_sec": 900,
+    "settle_sec": 20
+  },
+  "redrive": {
+    "started_at": "2026-12-03T17:00:11Z",
+    "dlq_before": 9,
+    "dlq_messages": [
+      "F1-R03 seq 17 TEMP 9999 (poison)",
+      "F1-R03 seq 18 TEMP 159",
+      "F1-R03 seq 32 TEMP 9999 (poison)",
+      "F1-R03 seq 33 TEMP 162",
+      "F1-R03 seq 34 FIRST_CRACK 196",
+      "F1-R03 seq 35 TEMP 168",
+      "F1-R03 seq 36 TEMP 171",
+      "F1-R03 seq 37 TEMP 174",
+      "F1-R03 seq 38 SECOND_CRACK 224"
+    ],
+    "fix": "POISON_ENABLED=false on sqsrp-fifo-esm before the redrive",
+    "dlq_after": 0,
+    "source_after": 0,
+    "ledger_records_after": 252,
+    "order_after": {
+      "lateMessages": 9,
+      "lotsOutOfOrder": 2
+    }
+  }
+}

@@ -1,0 +1,15 @@
+# V4 (Pipe, FIFO source with a redrive policy to a DLQ, maxReceiveCount 5).
+plan: v4-pipe-srcdlq
+purpose: SQS ソースの Pipe で、ソースキュー側の DLQ（リドライブポリシー）があれば毒メッセージが DLQ に移り、後続が流れ出すかを見る
+scenario: v4
+reader: pipe
+fn: sqsrp-v4-pipe
+pipe: sqsrp-v4-pipe-srcdlq
+queue: sqsrp-v3-roast.fifo
+dlq: sqsrp-v3-roast-dlq.fifo
+common: { lots: 3, groups: 6, rate: 20, interleave: true, idle_before_sec: 30, poison_machine: F1-R03, poison_rate: 0.1, visibility: 30, env: { PROCESS_DELAY_MS: "50" } }
+conditions:
+  srcdlq: { note: ソースに DLQ あり（maxReceiveCount 5） }
+repeat: 3
+drain: { until: empty, timeout_sec: 900, settle_sec: 20 }
+limits: { max_total_messages: 900, max_total_minutes: 60 }

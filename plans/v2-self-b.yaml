@@ -1,0 +1,13 @@
+# Additional run C, first try (r1): the worker started after seeding, so the queue was full. r2/r3 added later (run G) as the
+# backlog-at-the-same-rate comparison for v2-self-c (rate 1, no backlog).
+plan: v2-self-b
+purpose: 投入 1 件/秒・ワーカーは投入後に起動（開始時に 420 件滞留）で、標準キュー自体が順序を崩すかを自前ワーカー 1 本で見る
+scenario: v2
+reader: self-worker
+queue: sqsrp-v2-roast-std
+common: { lots: 5, groups: 6, rate: 1, interleave: true, idle_before_sec: 30, parallel: 1, batch: 1, worker_visibility: 60 }
+conditions:
+  self1-rate1: { note: 自前ワーカー 1 本、投入 1 件/秒 }
+repeat: 3
+drain: { until: empty, timeout_sec: 900, settle_sec: 10 }
+limits: { max_total_messages: 1260, max_total_minutes: 600 }

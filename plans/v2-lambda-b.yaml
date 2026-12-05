@@ -1,0 +1,13 @@
+# Additional run D: Lambda in parallel at a low rate (5 msg/s), 3 reps (the calibration had 1 run with 0 lots out of order).
+plan: v2-lambda-b
+purpose: 投入レートが低い（5 件/秒）と、Lambda 並列でも順序崩れが出にくいかを 3 回で確かめる
+scenario: v2
+reader: lambda-esm
+fn: sqsrp-v2-esm
+queue: sqsrp-v2-roast-std
+common: { lots: 5, groups: 6, rate: 5, interleave: true, idle_before_sec: 30, max_concurrency: 5, batch: 10 }
+conditions:
+  parallel5-rate5: { note: Lambda 並列（MaximumConcurrency 5）、投入 5 件/秒 }
+repeat: 3
+drain: { until: empty, timeout_sec: 300, settle_sec: 10 }
+limits: { max_total_messages: 1260, max_total_minutes: 600 }

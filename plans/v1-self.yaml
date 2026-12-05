@@ -1,0 +1,19 @@
+# V1 (self worker, no heartbeat): visibility fixed at 30 s, 10 workers. Paired with v1-self-hb.yaml (run interleaved).
+plan: v1-self
+purpose: 自前ワーカーで可視性 30 秒を固定したとき、処理が 30 秒を超えたメッセージが二重処理になるかを見る（ハートビートとの比較）
+scenario: v1
+reader: self-worker
+queue: sqsrp-v1-inspect
+common:
+  count: 100
+  rate: 5
+  visibility: 30
+  idle_before_sec: 60
+  parallel: 10
+  batch: 1
+  env: { DELAY_BASE_SEC: "20", SPIKE_EXTRA_SEC: "20", SPIKE_PROB: "0.03", IDEMPOTENCY: "off" }
+conditions:
+  fixed30: { note: 可視性 30 秒固定、ハートビートなし }
+repeat: 4  # r1 is dirty (V1 pipe still stopping); r4 replaces it
+drain: { until: empty, timeout_sec: 900, settle_sec: 10 }
+limits: { max_total_messages: 400, max_total_minutes: 80 }

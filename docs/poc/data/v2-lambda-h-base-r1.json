@@ -1,0 +1,130 @@
+{
+  "run_id": "v2-lambda-h-base-r1",
+  "scenario": "v2",
+  "queue": "sqsrp-v2-roast-std",
+  "reader": "lambda-esm",
+  "sent": 420,
+  "idle_ms": 5900635,
+  "rate_requested": 25,
+  "rate_actual": 25.26,
+  "note": "v2-lambda-h/base",
+  "lots": 5,
+  "groups": 6,
+  "interleave": true,
+  "ledger_records": 420,
+  "readers_seen": [
+    "lambda-esm"
+  ],
+  "idempotency_seen": [
+    "off"
+  ],
+  "order": {
+    "by": "start_ms",
+    "messages": 420,
+    "lateMessages": 134,
+    "lots": 30,
+    "lotsOutOfOrder": 30,
+    "machinesOutOfOrder": 6,
+    "transitions": {
+      "regression": 135,
+      "invalid": 72,
+      "ok": 213
+    }
+  },
+  "parallelism": {
+    "messages": 420,
+    "peakConcurrentProcessing": 5,
+    "peakConcurrentGroups": 4,
+    "spanSec": 16.24,
+    "throughputPerSec": 25.87,
+    "endToEndMs": {
+      "p50": 209,
+      "p95": 1209,
+      "max": 1945
+    }
+  },
+  "duplicates": 0,
+  "metrics": {
+    "sqs_NumberOfMessagesReceived": 420,
+    "sqs_NumberOfMessagesSent": 420,
+    "sqsrp-v2-esm_Invocations": 164,
+    "sqsrp-v2-esm_Errors": 0
+  },
+  "metrics_note": "CloudWatch metrics lag 1-3 minutes; re-run if the run just finished. Function metrics include any other run in the same window.",
+  "plan": "v2-lambda-h",
+  "condition": "base",
+  "rep": 1,
+  "purpose": "投入 25 件/秒で Lambda 並列の順序崩れが、バッチサイズと同時実行数のどちらで変わるかを見る",
+  "reader_kind": "lambda-esm",
+  "conditions": {
+    "lots": 5,
+    "groups": 6,
+    "rate": 25,
+    "interleave": true,
+    "idle_before_sec": 30,
+    "max_concurrency": 5,
+    "batch": 10,
+    "note": "バッチ 10、MaximumConcurrency 5（v2-lambda と同じ）",
+    "env": {
+      "DELAY_BASE_SEC": "20",
+      "SPIKE_PROB": "0.03",
+      "SPIKE_EXTRA_SEC": "20",
+      "IDEMPOTENCY": "off",
+      "PROCESS_DELAY_MS": "0",
+      "POISON_ENABLED": "true",
+      "POISON_THRESHOLD_C": "300"
+    }
+  },
+  "configuration": {
+    "queue": "sqsrp-v2-roast-std",
+    "queue_visibility_sec": 60,
+    "function": "sqsrp-v2-esm",
+    "function_timeout_sec": 30,
+    "env": {
+      "POISON_ENABLED": "true",
+      "PROCESS_DELAY_MS": "0",
+      "SPIKE_PROB": "0.03",
+      "IDEMPOTENCY": "off",
+      "REPORT_BATCH_ITEM_FAILURES": "true",
+      "SPIKE_EXTRA_SEC": "20",
+      "DELAY_BASE_SEC": "20",
+      "POISON_THRESHOLD_C": "300"
+    },
+    "esm": [
+      {
+        "state": "Enabled",
+        "batch": 10,
+        "max_concurrency": 5,
+        "report_batch_item_failures": true
+      }
+    ]
+  },
+  "idle_target_sec": 30,
+  "phases": {
+    "preflight": {
+      "start": 1796313976990,
+      "end": 1796313980636
+    },
+    "configure": {
+      "start": 1796313980636,
+      "end": 1796313994360
+    },
+    "idle": {
+      "start": 1796313994360,
+      "end": 1796313994679
+    },
+    "seed": {
+      "start": 1796313994679,
+      "end": 1796314013638
+    },
+    "drain": {
+      "start": 1796314013638,
+      "end": 1796314026193
+    }
+  },
+  "drain": {
+    "until": "empty",
+    "timeout_sec": 600,
+    "settle_sec": 10
+  }
+}
