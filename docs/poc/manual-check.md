@@ -387,7 +387,7 @@ npm run ops -- status
 
 | 検証 | 日時 | run_id | 確認ポイントの結果 | 気づいたこと |
 |---|---|---|---|---|
-| V1 |  | manual-v1-1 |  |  |
-| V2 |  | manual-v2-1 |  |  |
-| V3 |  | manual-v3-1 |  |  |
-| V4 |  | manual-v4-1 |  |  |
+| V1 | 2026-12-08 | manual-v1-1 | 1: 期待と違う（`esm enable` がエラーにならなかった）。2: OK。3: OK（`duplicateRecords` 9、`receiveCountDistribution` が `{"1":40,"2":9}`、`missing` 0）。4: OK（`durationMs.max` 40,035）。5: OK（`LOT#2026-12-08-005` の 2 回目の `process_start` が 1 回目の約 29.7 秒後、`duration_ms` は 40,023 と 40,020）。6: OK（`Errors` 0、`Invocations` 49） | 手順 2 で、関数タイムアウト 60 秒・可視性 30 秒のまま ESM を有効化してもエラーにならなかった（`set-timeout` の出力は `the ESM is not re-validated by this call`）。既存 ESM の Disabled → Enabled では検証が働かない可能性がある。原因は未確認で、新規作成時の挙動は未検証。005 の 1 回目と 2 回目は約 10 秒、同時に処理されていた。遅延は 40 件中 9 件（期待値は 6 件）。台帳の画面は 50 件で、`ledger_records` の 49 より 1 件多い |
+| V2 | （要記入） | manual-v2-1 | 1: 未記録。2: OK（`readers_seen` が `["self-worker"]`）。3: OK（`peakConcurrentProcessing` 1）。4: OK（`lotsOutOfOrder` 12 / 12、`lateMessages` 115）。5: OK（`regression` 115） | 並列なしでも全ロット・全焙煎機で順番が崩れた。`invalid` が 27 件あり、巻き戻りだけでなくありえない遷移も出た。欠落・二重はなし（`ledger_records` 168、`duplicates` 0）。`throughputPerSec` は 1.21 で、目安の約 1.7 より遅い |
+| V3 | （要記入） | manual-v3-1 | 1: 未記録。2: OK（`lotsOutOfOrder` 0、`lateMessages` 0、`transitions` は `ok` 252 のみ）。3: OK（`peakConcurrentProcessing` 6、`peakConcurrentGroups` 6）。4: 目安より少し低い（`throughputPerSec` 27.66、目安は 30〜40） | `spanSec` が 9.11 秒と短く、立ち上がりの影響を受けた可能性がある（未確認）。1 グループの約 8 件/秒の 3 倍以上。`endToEndMs.max` は 5,501 ms |
+| V4 | 2026-12-10 | manual-v4-1 | 1: 未記録。2: OK。3: ほぼ OK（`attemptsPerKey` 5 / 5、`blockedMs.F1-R03` 150,069、`dlqDepth` 9。`othersProcessedDuringPoison` は 132 で、目安の 120〜130 を少し超えた）。4: OK（243）。5: 概ね OK（DLQ に 9 件あることをコンソールで確認、受信数は 6〜7。本文は未確認。戻した 9 件の `seq` 17、18、32〜38 と `temp_c` 9999 は DynamoDB で確認）。6: OK（`ledger_records` 252、`lotsOutOfOrder` 2、`lateMessages` 9、`regression` 9）。7: OK（`poison_failed` が `F1-R03#000017` と `F1-R03#000032` で 5 回ずつ、間隔は約 30 秒、`temp_c` は 9999） | 戻した 9 件は `seq` 17、18、32〜38。`end_ms` では、`seq` 39〜42（約 150 秒後）よりさらに約 355 秒後に処理された。9 件は同じ `env_id` で処理され、ポイズンメッセージ（17・32）の `temp_c` は 9999 のまま。リドライブ前から `invalid` が 1 件ある（原因は未調査）。「約 150 秒」はポイズンメッセージ 1 件あたりの時間で、17 と 32 は同じグループで順に失敗したため、F1-R03 は合計で約 270 秒（06:31:03〜06:35:34）止まった。F1-R03 の 6 台中 1 台だけが崩れ、ほかの 5 グループは動き続けた（`peakConcurrentGroups` 5） |
