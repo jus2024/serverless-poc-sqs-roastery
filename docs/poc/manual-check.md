@@ -391,3 +391,48 @@ npm run ops -- status
 | V2 | （要記入） | manual-v2-1 | 1: 未記録。2: OK（`readers_seen` が `["self-worker"]`）。3: OK（`peakConcurrentProcessing` 1）。4: OK（`lotsOutOfOrder` 12 / 12、`lateMessages` 115）。5: OK（`regression` 115） | 並列なしでも全ロット・全焙煎機で順番が崩れた。`invalid` が 27 件あり、巻き戻りだけでなくありえない遷移も出た。欠落・二重はなし（`ledger_records` 168、`duplicates` 0）。`throughputPerSec` は 1.21 で、目安の約 1.7 より遅い |
 | V3 | （要記入） | manual-v3-1 | 1: 未記録。2: OK（`lotsOutOfOrder` 0、`lateMessages` 0、`transitions` は `ok` 252 のみ）。3: OK（`peakConcurrentProcessing` 6、`peakConcurrentGroups` 6）。4: 目安より少し低い（`throughputPerSec` 27.66、目安は 30〜40） | `spanSec` が 9.11 秒と短く、立ち上がりの影響を受けた可能性がある（未確認）。1 グループの約 8 件/秒の 3 倍以上。`endToEndMs.max` は 5,501 ms |
 | V4 | 2026-12-10 | manual-v4-1 | 1: 未記録。2: OK。3: ほぼ OK（`attemptsPerKey` 5 / 5、`blockedMs.F1-R03` 150,069、`dlqDepth` 9。`othersProcessedDuringPoison` は 132 で、目安の 120〜130 を少し超えた）。4: OK（243）。5: 概ね OK（DLQ に 9 件あることをコンソールで確認、受信数は 6〜7。本文は未確認。戻した 9 件の `seq` 17、18、32〜38 と `temp_c` 9999 は DynamoDB で確認）。6: OK（`ledger_records` 252、`lotsOutOfOrder` 2、`lateMessages` 9、`regression` 9）。7: OK（`poison_failed` が `F1-R03#000017` と `F1-R03#000032` で 5 回ずつ、間隔は約 30 秒、`temp_c` は 9999） | 戻した 9 件は `seq` 17、18、32〜38。`end_ms` では、`seq` 39〜42（約 150 秒後）よりさらに約 355 秒後に処理された。9 件は同じ `env_id` で処理され、ポイズンメッセージ（17・32）の `temp_c` は 9999 のまま。リドライブ前から `invalid` が 1 件ある（原因は未調査）。「約 150 秒」はポイズンメッセージ 1 件あたりの時間で、17 と 32 は同じグループで順に失敗したため、F1-R03 は合計で約 270 秒（06:31:03〜06:35:34）止まった。F1-R03 の 6 台中 1 台だけが崩れ、ほかの 5 グループは動き続けた（`peakConcurrentGroups` 5） |
+
+## 追加検証: ESM の作成時と有効化時の検証（V1 手順 2 の切り分け）
+
+V1 の手順 2 で、関数タイムアウト 60 秒・可視性 30 秒の ESM を有効化してもエラーにならなかったため、AWS CLI で別のリソースを作って切り分けた（2026-12-10、us-west-2）。
+検証用の関数・キュー・IAM ロール（名前はすべて `sqsrp-esmcheck-` 始まり）を作り、終わったあとに全部削除した。既存のスタックには触れていない。
+
+| # | 操作 | 関数タイムアウト | 可視性 | 結果 |
+|---|---|---|---|---|
+| A | `create-event-source-mapping`（新規作成） | 60 秒 | 30 秒 | エラー。`InvalidParameterValueException: Queue visibility timeout: 30 seconds is less than Function timeout: 60 seconds` |
+| B | 新規作成 | 30 秒 | 30 秒 | 成功 |
+| C | 新規作成 | 60 秒 | 90 秒 | 成功 |
+| D | B の ESM を `--no-enabled` で無効化 → 関数タイムアウトを 60 秒に更新 → `--enabled` で有効化 | 60 秒 | 30 秒 | エラーなし。Enabled になった |
+
+分かったこと:
+
+- 検証が働くのは ESM の新規作成のときで、可視性タイムアウトが関数タイムアウトより短いと拒否される（A）。
+- 既存の ESM を無効化 → 有効化する経路（D）と、有効化後に関数タイムアウトだけを上げる経路では検証が働かない。V1 の手順 2 で、エラーにならなかった理由はこれと考えられる。
+- `ops` の `set-timeout` が出す `the ESM is not re-validated by this call` は、この挙動と合っている。
+
+注意:
+
+- 検証用のロールには `AWSLambdaSQSQueueExecutionRole` を付けたので、A のエラーは権限不足ではなく、タイムアウトの検証によるもの。
+- 検証した関数は何もしないコードで、メッセージは送っていない。
+- 検証したのは ESM の作成（A〜C）と、無効化 → 有効化（D）。`update-event-source-mapping` で、ほかの項目を変えたときの挙動は未検証。
+
+### コンソールでの再現
+
+同じ組み合わせ（関数タイムアウト 60 秒、可視性 30 秒）で、コンソールからも ESM の新規作成を試した。どちらの経路でも、CLI と同じ文面でエラーになり、ESM は作られなかった。
+
+| 経路 | 画面 | エラーの表示 |
+|---|---|---|
+| Lambda から | 関数 → 設定 → トリガー → トリガーを追加 → SQS | `trigger の作成中にエラーが発生しました: Queue visibility timeout: 30 seconds is less than Function timeout: 60 seconds` |
+| SQS から | キュー → Lambda トリガー → Lambda トリガーを設定 | `キューのトリガーを設定できませんでした。エラーコード: InvalidParameterValueException. エラーメッセージ: Queue visibility timeout: 30 seconds is less than Function timeout: 60 seconds` |
+
+- エラーを返しているのは Lambda の `CreateEventSourceMapping` API で、SQS 側ではない。SQS のコンソールから設定した場合も、Lambda の API のエラーがそのまま表示される。
+- 検証用のリソースは、確認後にすべて削除した。
+
+### コンソールでの有効化（既存 ESM）
+
+関数タイムアウト 60 秒・可視性 30 秒の状態で、Disabled の既存 ESM をコンソールから有効化した（Lambda → 関数 → 設定 → トリガー）。エラーにならず、`変更を保存しました。` と表示され、state が Enabled になった。
+
+- 準備の手順は次のとおり。関数タイムアウト 30 秒で ESM を作成 → AWS CLI で無効化 → 関数タイムアウトを 60 秒に更新。
+- CLI での有効化（D）と同じ結果で、コンソールからの有効化でも検証は働かない。
+- ESM の新規作成だけが、関数タイムアウトと可視性タイムアウトを検証する。
+- 検証用のリソースは、確認後にすべて削除した。
